@@ -18,7 +18,7 @@ export function positionAt(kind,time){
   const [dx,dz]=STATIONS[ROUTES[kind]||'center'];
   const approach=ease((t-1)/7),recovery=1-ease((t-25)/5);
   const presence=approach*recovery;
-  let x=dx*presence,z=.2+(dz-.2)*presence;
+  let x=presence===0?0:dx*presence,z=.2+(dz-.2)*presence;
   if(kind==='pier-to-nowhere'){
     // Walk to the pier and back; the former absolute x=1.4 assignment
     // caused a visible jump on entry and at the 30-second boundary.
