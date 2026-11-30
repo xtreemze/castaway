@@ -111,7 +111,8 @@ export function sampleActorPerformance({
     if(originalId==='crab-handshake'){
       const crab=crabBlocking(t);
       body[0]+=.42*crab.handBend+.18*crab.bow;
-      arms[1][0]-=1.2*crab.handReach;
+      // The wrist trajectory is resolved by the contact IK in the rig layer;
+      // stacking another shoulder lift caused the glove to occlude his eyes.
       face[0]+=.22*crab.recognition;
       face[2]-=.2*crab.recognition;
     }
