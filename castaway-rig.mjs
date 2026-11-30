@@ -117,8 +117,9 @@ export function createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts
     return out;
   }
   function secondaryRigMotion(time,shock=0) {
-    beard.rotation.x=.08*Math.sin(time*1.3-.5)+shock*.09;
-    beard.rotation.z=.065*Math.sin(time*.89-1.1);
+    const phase=Math.PI*2*(Number.isFinite(time)?time:0)/30;
+    beard.rotation.x=.08*Math.sin(phase*6-.5)+shock*.09;
+    beard.rotation.z=.065*Math.sin(phase*4-1.1);
     mouth.scale.y=1+Math.max(0,shock)*2.4;
   }
   return {actor,pelvis,torso,neck,head,beard,mouth,eyes,pupils,brows,
