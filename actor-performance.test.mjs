@@ -4,7 +4,7 @@ import {sampleActorPerformance,LEGACY_KINDS} from './actor-performance.mjs';
 import {EVENTS} from './story-catalog.mjs';
 
 function numericPose(p){
-  return [p.station,p.root,p.torso,p.head,...p.arms,...p.legs].flat();
+  return [p.station,p.root,p.torso,p.head,p.scale,...p.arms,...p.legs,...p.elbows].flat();
 }
 test('all original and legacy scenes produce finite bounded poses over each beat',()=>{
   const ids=[...LEGACY_KINDS.map(kind=>({kind})),...EVENTS.map(e=>({originalId:e.id}))];
@@ -51,4 +51,16 @@ test('run and pier beats no longer jump during timeline boundaries',()=>{
     const b=sampleActorPerformance({...id,time:id.edge+.001}).station;
     assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<.01);
   }
+});
+
+test('impacts preserve positive approximate body volume and settle',()=>{
+  const hit=sampleActorPerformance({kind:'coconut',time:20.1});
+  assert.ok(hit.scale[1]<1&&hit.scale[0]>1);
+  assert.ok(Math.abs(hit.scale[0]*hit.scale[1]*hit.scale[2]-1)<.00001);
+  assert.deepEqual(sampleActorPerformance({kind:'coconut',time:30}).scale,[1,1,1]);
+});
+test('authored elbow hinges articulate free acting and stay within limits',()=>{
+  const pose=sampleActorPerformance({kind:'fish',time:14});
+  assert.ok(Math.abs(pose.elbows[1][0])>.15);
+  assert.ok(pose.elbows.every(angles=>angles.every(v=>Number.isFinite(v)&&Math.abs(v)<1)));
 });
