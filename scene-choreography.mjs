@@ -58,7 +58,7 @@ export function travelDistanceAt(kind,time){
   return distances[i]+(distances[Math.min(i+1,distances.length-1)]-distances[i])*f;
 }
 export function gaitPhaseAt(kind,time){
-  const stride=kind==='run'?.78:.54; // metres between alternating footfalls
+  const stride=kind==='run'?.34:.27; // metres between alternating footfalls
   return travelDistanceAt(kind,time)*Math.PI/stride;
 }
 export function raftVisibility(progress,kind){
