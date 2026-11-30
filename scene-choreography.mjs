@@ -1,7 +1,62 @@
-// Stage blocking is sampled from absolute vignette time, never integrated per frame.
+// Renderer-independent stage blocking. Every episode starts and ends at the
+// same neutral station; seeking or changing frame rate never changes the path.
 import {STAGE_ANCHORS} from './world-terrain.mjs';
+
 export const STATIONS=STAGE_ANCHORS;
-export const ROUTES={idle:'center',fish:'water',coconut:'palm',run:'center',wave:'quay',build:'workshop',raft:'workshop',dance:'center',sleep:'palm',depart:'water',alarm:'quay'};
-export function positionAt(kind,t){const dest=STATIONS[ROUTES[kind]||'center'];const f=Math.max(0,Math.min(1,(t-1)/7));const eased=f*f*(3-2*f);let x=dest[0]*eased,z=.2+(dest[1]-.2)*eased;if(kind==='run'&&t>9&&t<22){const inT=Math.max(0,Math.min(1,(t-9)/1.5)),outT=Math.max(0,Math.min(1,(22-t)/2));const blend=(inT*inT*(3-2*inT))*(outT*outT*(3-2*outT));x=blend*1.5*Math.sin((t-9)*.8);z=.2+blend*1.2*Math.cos((t-9)*.8)}if(kind==='depart'&&t>14&&t<24)x+=Math.min((t-14)/10,1)*.65;return [x,z]}
-export function raftVisibility(progress,kind){return Math.max(0,Math.min(4,progress))>0||kind==='build'||kind==='raft'||kind==='depart'}
-export function plankCount(progress){return Math.max(0,Math.min(4,Math.trunc(progress)))}
+export const ROUTES=Object.freeze({
+  idle:'center', fish:'water', coconut:'palm', run:'center',
+  wave:'quay', build:'workshop', raft:'workshop', dance:'center',
+  sleep:'palm', depart:'water', alarm:'quay',
+});
+const DURATION=30;
+const HZ=60;
+const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
+const ease=v=>{const x=clamp(v);return x*x*(3-2*x);};
+
+export function positionAt(kind,time){
+  const t=clamp(Number.isFinite(time)?time:0,0,DURATION);
+  const [dx,dz]=STATIONS[ROUTES[kind]||'center'];
+  const approach=ease((t-1)/7),recovery=1-ease((t-25)/5);
+  const presence=approach*recovery;
+  let x=dx*presence,z=.2+(dz-.2)*presence;
+  if(kind==='run'){
+    // A closed circuit with zero speed at both ends, unlike the former
+    // discontinuous trigonometric path at 9 and 22 seconds.
+    if(t<=9||t>=22)return [0,.2];
+    const theta=Math.PI*2*ease((t-9)/13);
+    return [1.35*Math.sin(theta),.2+.92*(1-Math.cos(theta))];
+  }
+  if(kind==='depart'){
+    // The failed launch has an authored return path, not an instantaneous reset.
+    x+=.65*ease((t-14)/8)*(1-ease((t-24)/5));
+  }
+  return [x,z];
+}
+
+// Fixed resolution arc-length lookup. The table is built only once per route;
+// footsteps and gait remain tied to distance, not rendered frame count.
+const cache=new Map();
+export function travelDistanceAt(kind,time){
+  let distances=cache.get(kind);
+  if(!distances){
+    distances=new Float64Array(DURATION*HZ+1);
+    let previous=positionAt(kind,0);
+    for(let i=1;i<distances.length;i++){
+      const current=positionAt(kind,i/HZ);
+      distances[i]=distances[i-1]+Math.hypot(current[0]-previous[0],current[1]-previous[1]);
+      previous=current;
+    }
+    cache.set(kind,distances);
+  }
+  const exact=clamp(Number.isFinite(time)?time*HZ:0,0,DURATION*HZ);
+  const i=Math.floor(exact),f=exact-i;
+  return distances[i]+(distances[Math.min(i+1,distances.length-1)]-distances[i])*f;
+}
+export function gaitPhaseAt(kind,time){
+  const stride=kind==='run'?.78:.54; // metres between alternating footfalls
+  return travelDistanceAt(kind,time)*Math.PI/stride;
+}
+export function raftVisibility(progress,kind){
+  return Math.max(0,Math.min(4,progress))>0||['build','raft','depart'].includes(kind);
+}
+export function plankCount(progress){return Math.max(0,Math.min(4,Math.trunc(progress)));}
