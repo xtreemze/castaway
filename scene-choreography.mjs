@@ -19,6 +19,11 @@ export function positionAt(kind,time){
   const approach=ease((t-1)/7),recovery=1-ease((t-25)/5);
   const presence=approach*recovery;
   let x=dx*presence,z=.2+(dz-.2)*presence;
+  if(kind==='pier-to-nowhere'){
+    // Walk to the pier and back; the former absolute x=1.4 assignment
+    // caused a visible jump on entry and at the 30-second boundary.
+    return [1.4*presence,.2+.5*presence];
+  }
   if(kind==='run'){
     // A closed circuit with zero speed at both ends, unlike the former
     // discontinuous trigonometric path at 9 and 22 seconds.
