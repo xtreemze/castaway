@@ -45,13 +45,14 @@ export function sampleActorPerformance({
   const active=window(t,5,7,23,26);
   const payoff=window(t,19,20,23,25.5);
   const quiet=1-.6*active;
+  // Integer harmonics close exactly at each 30-second episode boundary.
   const expressiveScale=reducedMotion?.38:1;
-  const body=[0,0,.022*Math.sin(clock*1.2)*quiet];
-  const face=[0,0,.04*Math.sin(clock*.7)];
+  const body=[0,0,.022*Math.sin(clock*Math.PI*2*5/30)*quiet];
+  const face=[0,0,.04*Math.sin(clock*Math.PI*2*3/30)];
   const arms=[[0,0,-.08],[0,0,.08]];
   const legs=[[0,0,0],[0,0,0]];
-  const root=[0,.11*Math.sin(clock*.3),0];
-  let height=.018*Math.sin(clock*1.3);
+  const root=[0,.11*Math.sin(clock*Math.PI*2*2/30),0];
+  let height=.018*Math.sin(clock*Math.PI*2*5/30);
 
   if(!originalId){
     const track=samplePose(kind,t);
