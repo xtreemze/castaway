@@ -384,11 +384,12 @@ function frame(timestamp=performance.now()){
     heightAt(stage[0],stage[1])-.03+pose.height-contactGround.sandCompression,
     stage[1]);
   actor.rotation.set(...pose.root);
+  actor.scale.set(...pose.scale);
   torso.rotation.set(...pose.torso);
   head.rotation.set(...pose.head);
   arms.forEach((arm,i)=>arm.rotation.set(...pose.arms[i]));
   legs.forEach((leg,i)=>leg.rotation.set(...pose.legs[i]));
-  elbows.forEach(joint=>joint.rotation.set(0,0,0));
+  elbows.forEach((joint,i)=>joint.rotation.set(...pose.elbows[i]));
   knees.forEach(joint=>joint.rotation.set(0,0,0));
   ankles.forEach(joint=>joint.rotation.set(0,0,0));
 
