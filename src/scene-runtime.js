@@ -1,5 +1,5 @@
 
-import * as T from 'three';import{createCrab}from'./crab-geometry.js';import{cameraShot,framingEase,WIDE_SHOT}from'./camera-framing.js';import{EVENTS}from'../story-catalog.mjs';import{crabBlocking}from'../crab-choreography.mjs';import{comedySound}from'../comedy-acting.mjs';import{chooseStoryEvent,beatForTime}from'../story-director.mjs';import{sampleActorPerformance}from'../actor-performance.mjs';import{positionAt,raftVisibility,plankCount}from'../scene-choreography.mjs';import{propPose}from'../prop-choreography.mjs';import{handContact}from'../hand-rig.mjs';import{groundContact}from'../ground-contact.mjs';
+import * as T from 'three';import{createCrab}from'./crab-geometry.js';import{cameraShot,framingEase,WIDE_SHOT}from'./camera-framing.js';import{EVENTS}from'../story-catalog.mjs';import{crabBlocking,crabReachGoal}from'../crab-choreography.mjs';import{comedySound}from'../comedy-acting.mjs';import{chooseStoryEvent,beatForTime}from'../story-director.mjs';import{sampleActorPerformance}from'../actor-performance.mjs';import{positionAt,raftVisibility,plankCount}from'../scene-choreography.mjs';import{propPose}from'../prop-choreography.mjs';import{handContact}from'../hand-rig.mjs';import{groundContact}from'../ground-contact.mjs';
 import { chooseNextScene } from './narrative.js';
 import {normalizeWorld,interruptEpisode} from './world-state.js';
 import {completeLegacyScene,completeOriginalScene} from './episode-outcomes.js';
@@ -159,7 +159,10 @@ function paintOriginalEvent(time){
   // Absolute assignment: never accumulate crown tilt when paused or seeking.
   if(id==='sundial')crown.rotation.z=.05*Math.sin(total)+(beat>=3?.22*impact:0);
   if(crabPose){
-    // Resolve the animated rig matrices before sampling contact sockets.
+    // Reach a low, visible stage target before projecting the glove from the
+    // articulated wrist. The IK handoff happens before socket sampling.
+    const reach=crabReachGoal(time,actor.position.toArray());
+    if(reach)applyHandIK('original',time,reach.position,reach.weight);
     actor.updateMatrixWorld(true);crab.updateMatrixWorld(true);
     const hand=hands[1].localToWorld(gloveHandSocket.set(0,-.075,.09));
     const claw=crabClaws[1].localToWorld(gloveCrabSocket.set(.28,.13,.10));
