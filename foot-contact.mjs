@@ -9,7 +9,8 @@ const smooth=v=>{const x=clamp(v);return x*x*(3-2*x);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const WALK={start:1,end:9,period:.78,stance:.58,lift:.105};
 const RUN={start:9,end:22,period:.54,stance:.53,lift:.17};
-const NO_TRAVEL=new Set(['idle','sleep','dance']);
+const RETURN={start:25,end:30,period:.78,stance:.58,lift:.105};
+const NO_TRAVEL=new Set(['idle','sleep','dance','portable-shade','crab-handshake','sundial','return-to-sender']);
 const ANKLE_HEIGHT=.09;
 const HALF_STANCE=.18;
 
@@ -49,7 +50,8 @@ function plant(kind,t,side,range){
  */
 export function sampleFootContacts(kind,time){
   const t=Number.isFinite(time)?clamp(time,0,30):0;
-  const range=kind==='run'?RUN:NO_TRAVEL.has(kind)?null:WALK;
+  const range=kind==='run'?(t>=RUN.start&&t<=RUN.end?RUN:null):
+    NO_TRAVEL.has(kind)?null:t>=RETURN.start?RETURN:t<=WALK.end?WALK:null;
   const enabled=Boolean(range);
   const weight=enabled
     ?smooth((t-range.start)/.55)*(1-smooth((t-(range.end-.85))/.85))
