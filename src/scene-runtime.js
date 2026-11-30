@@ -357,7 +357,7 @@ function frame(timestamp=performance.now()){
   const beat=beats.findIndex(b=>seconds>=b.start&&seconds<b.end);
   const pose=sampleActorPerformance({
     kind:k,originalId:originalEvent?.id??null,
-    time:seconds,worldTime:t,reducedMotion,
+    time:seconds,worldTime:seconds,reducedMotion,
   });
   const stage=pose.station;
   const priorStage=positionAt(originalEvent?.id??k,Math.max(0,seconds-1/60));
@@ -407,7 +407,7 @@ function frame(timestamp=performance.now()){
     brows[i].position.y=.145+expression.shock*.085-expression.focus*.025;
     brows[i].rotation.z=(i===0?-1:1)*(expression.shock*.36-expression.focus*.2);
   });
-  secondaryRigMotion(t,reducedMotion?expression.shock*.38:expression.shock);
+  secondaryRigMotion(seconds,reducedMotion?expression.shock*.38:expression.shock);
   // Foot planting changes the pelvis; apply it before computing wrist targets.
   applyFootIK(sampleFootContacts(originalEvent?.id??k,seconds));
 
