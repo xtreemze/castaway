@@ -19,3 +19,14 @@ export function crabBlocking(time){
   contact
  };
 }
+
+/** A reachable, below-face wrist target for the formal crab greeting.
+ * The prop is attached to the wrist before a crab-claw ownership transition.
+ * Sampled from absolute event time; entering preview at 15s is identical to
+ * playing from the beginning. All positions are world-space scene units. */
+export function crabReachGoal(seconds,root=[0,0,.2]){
+ const t=Number.isFinite(seconds)?Math.max(0,Math.min(30,seconds)):0;
+ const weight=ease((t-11)/1.5)*(1-ease((t-20.5)/2.5));
+ if(weight<=0)return null;
+ return {weight,position:[root[0]+.46,root[1]+.96,root[2]+.32]};
+}
