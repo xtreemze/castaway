@@ -51,6 +51,7 @@ export function sampleActorPerformance({
   const face=[0,0,.04*Math.sin(clock*Math.PI*2*3/30)];
   const arms=[[0,0,-.08],[0,0,.08]];
   const legs=[[0,0,0],[0,0,0]];
+  const elbows=[[0,0,0],[0,0,0]];
   const root=[0,.11*Math.sin(clock*Math.PI*2*2/30),0];
   let height=.018*Math.sin(clock*Math.PI*2*5/30);
 
@@ -131,13 +132,27 @@ export function sampleActorPerformance({
   if(motion.heading!==null && kind!=='sleep'){
     root[1]=mixAngle(root[1],motion.heading,motion.weight);
   }
+  // Elbows have their own hinge keys; the IK layer may override them when
+  // a hand is holding a prop, but free-arm silhouettes no longer look rigid.
+  const rightBend=originalId
+    ?Math.min(.4,Math.abs(comedyPose(originalId,t).arm)*.24)
+    :['fish','coconut','build','raft','wave'].includes(kind)?.27*active:0;
+  elbows[0][0]=-.09*active;
+  elbows[1][0]=-rightBend;
+  const impactKind=!originalId&&['coconut','depart','alarm'].includes(kind);
+  const impact=impactKind?window(t,19.45,19.9,20.4,21.6)
+    :originalId==='crab-handshake'?window(t,19.6,20,20.5,22):0;
+  const squash=(impactKind?.058:.032)*impact*(reducedMotion?.38:1);
+  // Compensating X/Z scale approximates constant volume during a comic impact.
+  const scaleY=1-squash;
+  const scaleXZ=1/Math.sqrt(scaleY);
   const expression=expressionAt(originalId?'idle':kind,t);
   face[0]-=expression.shock*.18;
 
   if(reducedMotion){
     // Retain intentional blocking, grips and story contacts, but suppress
     // potentially distracting secondary oscillation and exaggeration.
-    for(const part of [body,face,...arms,...legs])attenuate(part,expressiveScale);
+    for(const part of [body,face,...arms,...legs,...elbows])attenuate(part,expressiveScale);
     height*=expressiveScale;
     root[0]*=expressiveScale;
     root[2]*=expressiveScale;
@@ -149,6 +164,8 @@ export function sampleActorPerformance({
     head:constrained(face,limits.head),
     arms:arms.map(a=>constrained(a,limits.arm)),
     legs:legs.map(l=>constrained(l,limits.leg)),
+    elbows:elbows.map(e=>constrained(e,limits.arm)),
+    scale:[scaleXZ,scaleY,scaleXZ],
     expression,
     grip,
     motion,
