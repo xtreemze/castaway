@@ -1,61 +1,66 @@
-import {positionAt} from './scene-choreography.mjs';
+import {positionAt,travelDistanceAt,gaitPhaseAt} from './scene-choreography.mjs';
 import {heightAt} from './world-terrain.mjs';
 
-// Stateless foot plants: any episode timestamp yields the same pair of goals.
-// Stance is anchored to the stage position at the beginning of each step;
-// swing follows a ground-aware arc to the *next* anchor.
+// Time-addressable, distance-driven foot plants. A foot's stance anchor is
+// the world-space stage at the beginning of its stride; no sliding with the hip.
+// Both swing and support phases share the same gait clock as secondary motion.
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
-const smooth=v=>{const x=clamp(v);return x*x*(3-2*x);};
+const smooth=v=>{const x=clamp(v);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
-const WALK={start:1,end:9,period:.78,stance:.58,lift:.105};
-const RUN={start:9,end:22,period:.54,stance:.53,lift:.17};
-const NO_TRAVEL=new Set(['idle','sleep','dance']);
+const WALK={start:1,end:9,stance:.58,lift:.105};
+const RUN={start:9,end:22,stance:.53,lift:.17};
+const RETURN={start:25,end:30,stance:.58,lift:.105};
+const NO_TRAVEL=new Set(['idle','sleep','dance','portable-shade','crab-handshake','sundial','return-to-sender']);
 const ANKLE_HEIGHT=.09;
 const HALF_STANCE=.18;
 
-function anchor(kind,stamp,side,range){
-  const t=clamp(stamp,range.start,range.end);
-  const [x,z]=positionAt(kind,t);
-  const [beforeX,beforeZ]=positionAt(kind,Math.max(range.start,t-.02));
-  const [afterX,afterZ]=positionAt(kind,Math.min(range.end,t+.02));
-  const dx=afterX-beforeX,dz=afterZ-beforeZ;
-  // A right-handed local +X axis rotated around Y by the travel heading.
-  const len=Math.hypot(dx,dz);
-  const rightX=len>1e-7?dz/len:1;
-  const rightZ=len>1e-7?-dx/len:0;
+function timeAtDistance(kind,distance,range){
+  let low=range.start,high=range.end;
+  const startDistance=travelDistanceAt(kind,low);
+  const endDistance=travelDistanceAt(kind,high);
+  if(distance<=startDistance)return low;
+  if(distance>=endDistance)return high;
+  for(let i=0;i<20;i++){
+    const mid=(low+high)/2;
+    if(travelDistanceAt(kind,mid)<distance)low=mid;
+    else high=mid;
+  }
+  return (low+high)/2;
+}
+function anchor(kind,distance,side,range){
+  const stamp=timeAtDistance(kind,distance,range);
+  const [x,z]=positionAt(kind,stamp);
+  const [bx,bz]=positionAt(kind,Math.max(range.start,stamp-.02));
+  const [ax,az]=positionAt(kind,Math.min(range.end,stamp+.02));
+  const dx=ax-bx,dz=az-bz,length=Math.hypot(dx,dz);
+  const rightX=length>1e-7?dz/length:1;
+  const rightZ=length>1e-7?-dx/length:0;
   const px=x+side*HALF_STANCE*rightX,pz=z+side*HALF_STANCE*rightZ;
   return [px,heightAt(px,pz)+ANKLE_HEIGHT,pz];
 }
 function plant(kind,t,side,range){
-  // A half-cycle phase difference keeps the feet from swinging together.
+  // One stride advances the alternating support foot by an authored distance.
+  const stride=kind==='run'?.34:.27;
   const offset=side>0?.5:0;
-  const step=(t-range.start)/range.period+offset;
-  const cycle=Math.floor(step);
-  const phase=step-cycle;
-  const from=anchor(kind,range.start+(cycle-offset)*range.period,side,range);
+  const cyclePhase=gaitPhaseAt(kind,t)/(2*Math.PI)+offset;
+  const cycle=Math.floor(cyclePhase),phase=cyclePhase-cycle;
+  const from=anchor(kind,(cycle-offset)*2*stride,side,range);
   if(phase<range.stance)return {position:from,planted:true};
-  const to=anchor(kind,range.start+(cycle+1-offset)*range.period,side,range);
-  const progress=smooth((phase-range.stance)/(1-range.stance));
-  const px=mix(from[0],to[0],progress),pz=mix(from[2],to[2],progress);
+  const to=anchor(kind,(cycle+1-offset)*2*stride,side,range);
+  const fraction=smooth((phase-range.stance)/(1-range.stance));
+  const x=mix(from[0],to[0],fraction),z=mix(from[2],to[2],fraction);
   return {
-    position:[px,heightAt(px,pz)+ANKLE_HEIGHT+range.lift*Math.sin(Math.PI*progress),pz],
+    position:[x,heightAt(x,z)+ANKLE_HEIGHT+range.lift*Math.sin(Math.PI*fraction),z],
     planted:false,
   };
 }
-
-/**
- * Returns world-space ankle goals (left, right) and IK influence.
- * 0 influence outside locomotion allows existing authored FK to remain authoritative.
- */
 export function sampleFootContacts(kind,time){
   const t=Number.isFinite(time)?clamp(time,0,30):0;
-  const range=kind==='run'?RUN:NO_TRAVEL.has(kind)?null:WALK;
-  const enabled=Boolean(range);
-  const weight=enabled
+  const range=kind==='run'?(t>=RUN.start&&t<=RUN.end?RUN:null):
+    NO_TRAVEL.has(kind)?null:t>=RETURN.start?RETURN:t<=WALK.end?WALK:null;
+  const weight=range
     ?smooth((t-range.start)/.55)*(1-smooth((t-(range.end-.85))/.85))
     :0;
   if(weight<=0)return {weight:0,left:null,right:null};
-  const left=plant(kind,t,-1,range);
-  const right=plant(kind,t,1,range);
-  return {weight,left,right};
+  return {weight,left:plant(kind,t,-1,range),right:plant(kind,t,1,range)};
 }

@@ -1,5 +1,5 @@
 
-import * as T from 'three';import{createCrab}from'./crab-geometry.js';import{cameraShot,framingEase,WIDE_SHOT}from'./camera-framing.js';import{EVENTS}from'../story-catalog.mjs';import{crabBlocking}from'../crab-choreography.mjs';import{comedyPose,comedySound}from'../comedy-acting.mjs';import{chooseStoryEvent,beatForTime}from'../story-director.mjs';import{samplePose,beatAt}from'../animation-director.mjs';import{positionAt,raftVisibility,plankCount}from'../scene-choreography.mjs';import{propPose}from'../prop-choreography.mjs';import{secondaryMotion}from'../secondary-motion.mjs';import{expressionAt}from'../character-expression.mjs';import{handContact}from'../hand-rig.mjs';import{groundContact}from'../ground-contact.mjs';
+import * as T from 'three';import{createCrab}from'./crab-geometry.js';import{cameraShot,framingEase,WIDE_SHOT}from'./camera-framing.js';import{EVENTS}from'../story-catalog.mjs';import{crabBlocking,crabReachGoal}from'../crab-choreography.mjs';import{comedySound}from'../comedy-acting.mjs';import{chooseStoryEvent,beatForTime}from'../story-director.mjs';import{sampleActorPerformance}from'../actor-performance.mjs';import{positionAt,raftVisibility,plankCount}from'../scene-choreography.mjs';import{propPose}from'../prop-choreography.mjs';import{handContact}from'../hand-rig.mjs';import{groundContact}from'../ground-contact.mjs';
 import { chooseNextScene } from './narrative.js';
 import {normalizeWorld,interruptEpisode} from './world-state.js';
 import {completeLegacyScene,completeOriginalScene} from './episode-outcomes.js';
@@ -155,15 +155,14 @@ function paintOriginalEvent(time){
     crabClaws[0].rotation.z=.12*Math.sin(time*7)*b.crabScale;
     crabClaws[1].rotation.z=-.18*b.contact+.10*Math.sin(time*7)*b.crabScale;
     glove.rotation.z=b.gloveAngle;
-    torso.rotation.x+=.42*b.handBend+.18*b.bow;
-    arms[1].rotation.x-=1.2*b.handReach;
-    head.rotation.x+=.22*b.recognition;head.rotation.z-=.2*b.recognition;
   }else{crab.scale.setScalar(1);crab.rotation.y=0;crabClaws.forEach(claw=>claw.rotation.z=0)}
-  if(id==='sundial'){crown.rotation.z+=beat>=3?.22*impact:0;}
-  if(id==='pier-to-nowhere'){actor.position.x=1.4;actor.rotation.y=.7;}
-  const acting=comedyPose(id,time);torso.rotation.x+=acting.lean;head.rotation.z+=acting.headRoll;head.rotation.x+=acting.lookUp;arms[1].rotation.x+=acting.arm;actor.rotation.y+=acting.bodyTurn;
+  // Absolute assignment: never accumulate crown tilt when paused or seeking.
+  if(id==='sundial')crown.rotation.z=.05*Math.sin(total)+(beat>=3?.22*impact:0);
   if(crabPose){
-    // Resolve the animated rig matrices before sampling contact sockets.
+    // Reach a low, visible stage target before projecting the glove from the
+    // articulated wrist. The IK handoff happens before socket sampling.
+    const reach=crabReachGoal(time,actor.position.toArray());
+    if(reach)applyHandIK('original',time,reach.position,reach.weight);
     actor.updateMatrixWorld(true);crab.updateMatrixWorld(true);
     const hand=hands[1].localToWorld(gloveHandSocket.set(0,-.075,.09));
     const claw=crabClaws[1].localToWorld(gloveCrabSocket.set(.28,.13,.10));
@@ -212,9 +211,55 @@ function checkpoint(){
 const uiCache=new Map();
 const ui=(id,value)=>{if(uiCache.get(id)===value)return;uiCache.set(id,value);emit({type:'ui',id,value})};
 function cue(freq=440){emit({type:'cue',freq})}
-function stagedPose(kind,time){const pose=samplePose(kind,time);torso.rotation.x+=pose[0];head.rotation.x+=pose[1];arms[0].rotation.x+=pose[2];arms[1].rotation.x+=pose[3]}
 function foley(kind,beat){const tones={coconut:[230,170],fish:[540,350],wave:[670,280],build:[220,310],raft:[260,210],depart:[420,115],alarm:[850,570]};const f=tones[kind]||[360,220];if(beat===2)cue(f[0]);if(beat===3){cue(f[1]);if(kind==='depart'||kind==='coconut')cue(f[1]*.73)}}
-function playConsequences(k,t){const carrying=propPose(k,t,actor.position.x,actor.position.z);carriedLog.visible=(k==='build'||k==='raft')&&carrying.mode==='carried';if(carriedLog.visible){const hold=handContact(k,t,[actor.position.x,actor.position.y,actor.position.z]);carriedLog.position.set(...hold.position)}storedCoconuts.forEach((o,i)=>o.visible=i<Math.min(8,narrative.coconuts)+(k==='coconut'&&t>25?1:0));const payoff=smooth((t-19)/3),recover=smooth((t-25)/5);splash.visible=k==='depart'&&t>=19&&t<25;if(splash.visible){splash.position.set(2.3,-.36,1.1);for(const drop of splash.children){const a=drop.userData.angle,r=.1+payoff*.8;drop.position.set(Math.cos(a)*r,.15+Math.sin(payoff*Math.PI)*.32,Math.sin(a)*r)}}if(k==='coconut'){const p=propPose(k,t,actor.position.x,actor.position.z);coconut.visible=p.mode!=='stored';if(p.mode==='carried'){const hold=handContact(k,t,[actor.position.x,actor.position.y,actor.position.z]);coconut.position.set(...hold.position)}else coconut.position.set(p.x,p.y,p.z);coconut.rotation.z=p.mode==='bounce'?(t-19)*5:0;head.rotation.z+=p.mode==='bounce'?.3:0}if(k==='raft'||k==='depart'){raft.scale.setScalar(k==='depart'?1:.7+plankCount(narrative.raftProgress)*.075);raft.children.forEach((log,i)=>{log.visible=i<Math.max(1,plankCount(narrative.raftProgress)+(k==='raft'?1:0))});raft.rotation.z=k==='depart'&&t>19?Math.sin((t-19)*3)*.25*(1-recover):0}if(k==='wave'&&t>20&&t<25)arms[1].rotation.z=-.2;if(k==='fish'&&t>20&&t<25){float.position.x=1.7+.6*Math.sin((t-20)*2);head.rotation.z=.18}if(k==='build'&&t>20&&t<25)torso.rotation.x=.6*(1-recover)}
+// Prop transforms are projections of scene time. This function never edits bones.
+function playConsequences(k,t){
+  const carrying=propPose(k,t,actor.position.x,actor.position.z);
+  carriedLog.visible=(k==='build'||k==='raft')&&carrying.mode==='carried';
+  if(carriedLog.visible){
+    const hold=handContact(k,t,actor.position.toArray());
+    carriedLog.position.set(...hold.position);
+  }
+  storedCoconuts.forEach((o,i)=>{
+    o.visible=i<Math.min(8,narrative.coconuts)+(k==='coconut'&&t>25?1:0);
+  });
+  const payoff=smooth((t-19)/3),recover=smooth((t-25)/5);
+  splash.visible=k==='depart'&&t>=19&&t<25;
+  if(splash.visible){
+    splash.position.set(2.3,-.36,1.1);
+    for(const drop of splash.children){
+      const angle=drop.userData.angle,r=.1+payoff*.8;
+      drop.position.set(Math.cos(angle)*r,.15+Math.sin(payoff*Math.PI)*.32,Math.sin(angle)*r);
+    }
+  }
+  if(k==='coconut'){
+    const state=propPose(k,t,actor.position.x,actor.position.z);
+    coconut.visible=state.mode!=='stored';
+    if(state.mode==='carried'){
+      const hold=handContact(k,t,actor.position.toArray());
+      coconut.position.set(...hold.position);
+    }else coconut.position.set(state.x,state.y,state.z);
+    coconut.rotation.z=state.mode==='bounce'?(t-19)*5:0;
+  }
+  if(k==='raft'||k==='depart'){
+    raft.scale.setScalar(k==='depart'?1:.7+plankCount(narrative.raftProgress)*.075);
+    raft.children.forEach((log,i)=>{
+      log.visible=i<Math.max(1,plankCount(narrative.raftProgress)+(k==='raft'?1:0));
+    });
+    raft.rotation.z=k==='depart'&&t>19?Math.sin((t-19)*3)*.25*(1-recover):0;
+  }
+  if(k==='fish'){
+    float.position.y=-.43+.05*Math.sin(total*2);
+    float.position.x=t>20&&t<25?1.7+.6*Math.sin((t-20)*2):1.7;
+  }
+  if(k==='depart'){
+    raft.position.x=1.6+.5*Math.sin(t/duration*Math.PI);
+    raft.position.y=.05+.04*Math.sin(total*2);
+  }else{
+    raft.position.x=1.6;
+    raft.position.y=.05;
+  }
+}
 function chooseNext(){return chooseNextScene(stories,narrative,index)}
 function resolveEvent(){
   if(readOnly)return;
@@ -298,20 +343,116 @@ const raf=typeof requestAnimationFrame==='function'?requestAnimationFrame:(callb
 const cancel=typeof cancelAnimationFrame==='function'?cancelAnimationFrame:clearTimeout;
 function frame(timestamp=performance.now()){
   if(!visible||timestamp-lastRenderTime<1000/60-1)return;
-  lastRenderTime=timestamp;const dt=Math.min(clock.getDelta(),.05);if(!paused){total+=dt;seconds+=dt;if(seconds>=duration){seconds=duration;if(originalEvent){finishOriginalEvent();event(chooseNext())}else{resolveEvent();if(!startOriginalEvent())event(chooseNext())}}if(total-lastCheckpoint>=2)checkpoint()}const t=total,k=originalEvent?'idle':stories[index][2],phase=seconds/duration,beat=beats.findIndex(b=>seconds>=b.start&&seconds<b.end),energy=beat===0?.25:beat===1?.5:beat===2?1:beat===3?1.4:.15,beatTime=seconds-(beats[Math.max(0,beat)]?.start||0);
-const tideY=waterHeightAt(originalEvent?.id,seconds);sea.position.y=tideY;if(waveUniform)waveUniform.value=t;updateShorelineFoam(foam,tideY,t);crown.rotation.z=.05*Math.sin(t);const stage=positionAt(k,seconds),priorStage=positionAt(k,Math.max(0,seconds-.016)),secondary=secondaryMotion(k,seconds,stage,priorStage),contactGround=groundContact(k,seconds,stage,priorStage);if(contactGround.footprint>.45&&seconds-lastFootfall>.37){lastFootfall=seconds;const footprint=footprints[footprintHead++%footprints.length];{const markX=stage[0]+(contactGround.foot?-.15:.15),markZ=stage[1];footprint.position.set(markX,heightAt(markX,markZ)+.011,markZ)}footprint.material.opacity=.4;footprint.userData.born=total}footprints.forEach(o=>{o.material.opacity=Math.max(0,.4-(total-(o.userData.born??-100))* .014)});actor.position.set(stage[0],heightAt(stage[0],stage[1])-.03+.025*Math.sin(t*2)+secondary.lift-contactGround.sandCompression,stage[1]);actor.rotation.set(0,.11*Math.sin(t*.3),0);torso.rotation.set(0,0,.025*Math.sin(t*1.2));head.rotation.set(0,0,.06*Math.sin(t*.7));arms.forEach((a,i)=>{a.rotation.set(0,0,(i?1:-1)*(.08+.06*Math.sin(t*1.1)))});legs.forEach(l=>l.rotation.set(0,0,0));knees.forEach(j=>j.rotation.set(0,0,0));ankles.forEach(j=>j.rotation.set(0,0,0));elbows.forEach(j=>j.rotation.set(0,0,0));head.rotation.x=beat===0?-.18*smooth(beatTime/5):beat===3?.28:0;torso.rotation.x=beat===1?-.12*smooth(beatTime/7):beat===3?.24:beat===4?-.12*smooth(beatTime/5):0;
-if(k==='fish'){actor.rotation.y=-.5;arms[1].rotation.x=-.9*energy;float.position.y=-.43+.05*Math.sin(t*2)}
-if(k==='coconut'){arms[1].rotation.x=-1+Math.sin(t*2)*.7*energy;coconut.position.y=.23+Math.max(0,Math.sin(t*2))*.16}
-if(k==='run'){actor.rotation.y=secondary.heading??actor.rotation.y;legs.forEach((l,i)=>l.rotation.x=Math.sin(t*10+i*Math.PI)*.55*energy);actor.position.y=heightAt(actor.position.x,actor.position.z)-.03+Math.abs(Math.sin(t*10))*.1}
-if(k==='wave'){arms[1].rotation.z=-2.4*energy+.3*Math.sin(t*8)*energy;head.rotation.z=.14}
-if(k==='build'||k==='raft'){torso.rotation.x=.25+.18*Math.sin(t*2);arms.forEach(a=>a.rotation.x=-.7*energy+.3*Math.sin(t*3)*energy);}
-if(k==='dance'){arms[0].rotation.z=-2.5;arms[1].rotation.z=2.5;legs.forEach((l,i)=>l.rotation.x=Math.sin(t*7+i*Math.PI)*.4*energy);actor.position.y=heightAt(stage[0],stage[1])-.03+Math.abs(Math.sin(t*5))*.1}
-if(k==='sleep'){actor.rotation.z=-1.4*smooth(seconds/6);actor.position.y=heightAt(stage[0],stage[1])+.12}
-if(k==='depart'){raft.position.x=1.6+.5*Math.sin(phase*Math.PI);raft.position.y=.05+.04*Math.sin(t*2)}
-if(k==='alarm'){arms[0].rotation.z=-1.8;arms[1].rotation.z=1.8;head.rotation.z=.18*Math.sin(t*4)*energy}stagedPose(k,seconds);const expression=expressionAt(k,seconds);const contact=handContact(k,seconds,[actor.position.x,actor.position.y,actor.position.z]);hands.forEach((hand,i)=>{hand.rotation.x=(i===contact.hand?-1:1)*contact.closure*.8;hand.children.forEach(child=>{if(child.userData.finger)child.rotation.x=contact.closure*.95})});eyes.forEach((eye,i)=>{eye.scale.y=Math.max(.09,1-expression.blink*.92);pupils[i].scale.y=eye.scale.y;pupils[i].position.x=(i===0?-.13:.13)+expression.gazeX*.025;pupils[i].position.y=.04+expression.gazeY*.03;brows[i].position.y=.145+expression.shock*.085-expression.focus*.025;brows[i].rotation.z=(i===0?-1:1)*(expression.shock*.36-expression.focus*.2)});head.rotation.x-=expression.shock*.18;legs[0].rotation.x+=secondary.leftLeg;legs[1].rotation.x+=secondary.rightLeg;arms[0].rotation.x+=secondary.leftArm;arms[1].rotation.x+=secondary.rightArm;torso.rotation.x+=secondary.lean;head.rotation.x+=secondary.lookUp;if(secondary.heading!==null&&k!=='run')actor.rotation.y=secondary.heading;if(beat!==previousBeat){if(!paused)foley(k,beat);previousBeat=beat}if(originalEvent&&beat!==previousOriginalBeat){const pitch=comedySound(originalEvent.id,beat);if(pitch&&!paused)cue(pitch);previousOriginalBeat=beat;}if(!originalEvent)playConsequences(k,seconds);else{carriedLog.visible=false;pole.visible=false;float.visible=false;coconut.visible=false;raft.visible=false;paintOriginalEvent(seconds);ui('desc',originalEvent.phases[beatForTime(seconds)]);}
-secondaryRigMotion(t,expression.shock);applyFootIK(sampleFootContacts(k,seconds));if(!originalEvent&&contact.closure>0)applyHandIK(k,seconds,contact.position);
-if(!paused&&t-lastAmbienceSent>=.1){lastAmbienceSent=t;emit({type:'ambience',time:t,dark});if(!dark&&t-bird>9){bird=t;cue(1200)}}
-if(t-lastProgressSent>=.1){lastProgressSent=t;emit({type:'progress',ratio:seconds/duration})}animateShot(dt);updateCamera();renderer.render(scene,camera);if(!firstFrameSent){firstFrameSent=true;emit({type:'frame-ready'})}}
+  lastRenderTime=timestamp;
+  const dt=Math.min(clock.getDelta(),.05);
+  if(!paused){
+    total+=dt;
+    seconds+=dt;
+    if(seconds>=duration){
+      seconds=duration;
+      if(originalEvent){finishOriginalEvent();event(chooseNext());}
+      else{resolveEvent();if(!startOriginalEvent())event(chooseNext());}
+    }
+    if(total-lastCheckpoint>=2)checkpoint();
+  }
+  const k=originalEvent?'idle':stories[index][2];
+  const t=total;
+  const beat=beats.findIndex(b=>seconds>=b.start&&seconds<b.end);
+  const pose=sampleActorPerformance({
+    kind:k,originalId:originalEvent?.id??null,
+    time:seconds,worldTime:seconds,reducedMotion,
+  });
+  const stage=pose.station;
+  const priorStage=positionAt(originalEvent?.id??k,Math.max(0,seconds-1/60));
+  const contactGround=groundContact(originalEvent?.id??k,seconds,stage,priorStage);
+  const tideY=waterHeightAt(originalEvent?.id,seconds);
+  sea.position.y=tideY;
+  if(waveUniform)waveUniform.value=t;
+  updateShorelineFoam(foam,tideY,t);
+  crown.rotation.z=.05*Math.sin(t);
+
+  if(!originalEvent&&contactGround.footprint>.45&&seconds-lastFootfall>.37){
+    lastFootfall=seconds;
+    const footprint=footprints[footprintHead++%footprints.length];
+    const x=stage[0]+(contactGround.foot?-.15:.15),z=stage[1];
+    footprint.position.set(x,heightAt(x,z)+.011,z);
+    footprint.material.opacity=.4;
+    footprint.userData.born=total;
+  }
+  footprints.forEach(mark=>{
+    mark.material.opacity=Math.max(0,.4-(total-(mark.userData.born??-100))*.014);
+  });
+  // Complete FK snapshot: overwrite every joint exactly once per frame.
+  actor.position.set(stage[0],
+    heightAt(stage[0],stage[1])-.03+pose.height-contactGround.sandCompression,
+    stage[1]);
+  actor.rotation.set(...pose.root);
+  actor.scale.set(...pose.scale);
+  torso.rotation.set(...pose.torso);
+  head.rotation.set(...pose.head);
+  arms.forEach((arm,i)=>arm.rotation.set(...pose.arms[i]));
+  legs.forEach((leg,i)=>leg.rotation.set(...pose.legs[i]));
+  elbows.forEach((joint,i)=>joint.rotation.set(...pose.elbows[i]));
+  knees.forEach(joint=>joint.rotation.set(0,0,0));
+  ankles.forEach(joint=>joint.rotation.set(0,0,0));
+
+  const expression=pose.expression;
+  hands.forEach((hand,i)=>{
+    hand.rotation.x=(i===pose.grip.hand?-1:1)*pose.grip.closure*.8;
+    hand.children.forEach(child=>{
+      if(child.userData.finger)child.rotation.x=pose.grip.closure*.95;
+    });
+  });
+  eyes.forEach((eye,i)=>{
+    eye.scale.y=Math.max(.09,1-expression.blink*.92);
+    pupils[i].scale.y=eye.scale.y;
+    pupils[i].position.x=(i===0?-.13:.13)+expression.gazeX*.025;
+    pupils[i].position.y=.04+expression.gazeY*.03;
+    brows[i].position.y=.145+expression.shock*.085-expression.focus*.025;
+    brows[i].rotation.z=(i===0?-1:1)*(expression.shock*.36-expression.focus*.2);
+  });
+  secondaryRigMotion(seconds,reducedMotion?expression.shock*.38:expression.shock);
+  // Foot planting changes the pelvis; apply it before computing wrist targets.
+  applyFootIK(sampleFootContacts(originalEvent?.id??k,seconds));
+
+  if(beat!==previousBeat){
+    if(!paused)foley(k,beat);
+    previousBeat=beat;
+  }
+  if(originalEvent&&beat!==previousOriginalBeat){
+    const pitch=comedySound(originalEvent.id,beat);
+    if(pitch&&!paused)cue(pitch);
+    previousOriginalBeat=beat;
+  }
+  if(originalEvent){
+    carriedLog.visible=false;
+    pole.visible=false;
+    float.visible=false;
+    coconut.visible=false;
+    raft.visible=false;
+    paintOriginalEvent(seconds);
+    ui('desc',originalEvent.phases[beatForTime(seconds)]);
+  }else{
+    playConsequences(k,seconds);
+    if(pose.grip.closure>0){
+      const hold=handContact(k,seconds,actor.position.toArray());
+      applyHandIK(k,seconds,hold.position);
+    }
+  }
+  if(!paused&&t-lastAmbienceSent>=.1){
+    lastAmbienceSent=t;
+    emit({type:'ambience',time:t,dark});
+    if(!dark&&t-bird>9){bird=t;cue(1200);}
+  }
+  if(t-lastProgressSent>=.1){
+    lastProgressSent=t;
+    emit({type:'progress',ratio:seconds/duration});
+  }
+  animateShot(dt);
+  updateCamera();
+  renderer.render(scene,camera);
+  if(!firstFrameSent){firstFrameSent=true;emit({type:'frame-ready'});}
+}
 const scheduler=createFrameScheduler({request:raf,cancel,render:frame,onResume:()=>{clock.getDelta();lastRenderTime=0}});
 scheduler.start();return {handle,dispose(){scheduler.dispose();renderer.dispose()}};
 }
