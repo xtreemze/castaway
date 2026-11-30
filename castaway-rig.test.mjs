@@ -92,3 +92,19 @@ assert.ok(reachableSamples>20,'expected reachable foot targets');
 rig.applyFootIK({weight:0,left:null,right:null});
 assert.equal(rig.pelvis.position.y,0,'free FK resets compressed pelvis');
 console.log('Articulated rig and wrist-target integration passed');
+
+const {crabReachGoal}=await import('./crab-choreography.mjs');
+rig.actor.position.set(0,.1,.2);
+rig.actor.rotation.set(0,0,0);
+rig.actor.scale.set(1,1,1);
+rig.pelvis.position.y=0;
+rig.torso.rotation.set(.16,0,0);
+rig.arms[1].rotation.set(-.55,0,0);
+rig.elbows[1].rotation.set(0,0,0);
+const greeting=crabReachGoal(15,rig.actor.position.toArray());
+const diplomaticReach=rig.applyHandIK('original',15,greeting.position,greeting.weight);
+assert.ok(diplomaticReach?.withinReach,'crab greeting should not overextend the arm');
+rig.actor.updateWorldMatrix(true,true);
+const diplomaticWrist=rig.hands[1].getWorldPosition(new T.Vector3());
+assert.ok(diplomaticWrist.distanceTo(new T.Vector3(...greeting.position))<.051,
+ 'crab greeting must accurately position the glove-bearing wrist');
