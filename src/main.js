@@ -1,3 +1,4 @@
+import '@ui-sdk/web/toolbar';
 import {loadWorld,normalizeWorld,saveWorld} from './world-state.js';
 // The main thread owns DOM, persistence and user-activated audio.
 // Rendering, animation, story direction and the scene clock normally run in a
@@ -172,6 +173,7 @@ $('pause').addEventListener('click',()=>send({type:'pause'}));
 $('reset').addEventListener('click',()=>send({type:'reset'}));
 $('night').addEventListener('click',()=>send({type:'night'}));
 addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target?.closest?.('button, input, textarea, select, [contenteditable], ui-toolbar'))return;
   if(event.code==='Space'&&!event.repeat){event.preventDefault();send({type:'pause'})}
   else if(event.code==='ArrowRight'&&!event.repeat)send({type:'next'});
 });
