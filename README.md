@@ -161,6 +161,10 @@ The project is a browser-based Three.js diorama developed with **Vite+**. The re
 
 The site is published using **GitHub Pages**. The public entry point is [xtreemze.github.io/castaway](https://xtreemze.github.io/castaway/). For local development, use the development server rather than opening the source HTML as a file; the application loads JavaScript modules and bundled dependencies.
 
+### Interface behavior
+
+The island controls use Vercel UI SDK's Web Components toolbar (`@ui-sdk/web/toolbar`, with `@ui-sdk/core`). Tab enters the toolbar; Left and Right move focus between controls, and Enter or Space activates the focused button. Outside interactive controls, Space pauses the island and Right advances the story. Native buttons retain existing command handlers and audio activation. The SDK does not own story or rendering state.
+
 ### The machinery behind the misfortune
 
 - `story-catalog.mjs`: approved original episode definitions, props, prerequisites, consequences, six causal phases, and accessible scene summaries.
