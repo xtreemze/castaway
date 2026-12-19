@@ -33,6 +33,41 @@ async function snapshotCrabBeat(page,seconds,label){
  await page.screenshot({path:'screenshots/crab-'+label+'-'+String(seconds).replace('.','_')+'.png'});
 }
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--no-sandbox']});
+// Exercise the real SDK toolbar and command transport, not just click targets.
+const keyboardPage=await browser.newPage({viewport:{width:1280,height:720}});
+await keyboardPage.addInitScript(()=>{
+ window.__toolbarCommands=[];
+ const post=Worker.prototype.postMessage;
+ Worker.prototype.postMessage=function(message,...args){
+  if(message?.type==='next'||message?.type==='pause')window.__toolbarCommands.push(message.type);
+  return post.call(this,message,...args);
+ };
+});
+await keyboardPage.route('**/castaway/assets/**',route=>route.continue({url:route.request().url().replace('/castaway/assets/','/assets/')}));
+await keyboardPage.goto('http://127.0.0.1:4173/',{waitUntil:'load'});
+await keyboardPage.waitForFunction(()=>document.documentElement.dataset.castawayRenderer==='worker',null,{timeout:20000});
+const focusId=()=>keyboardPage.evaluate(()=>document.activeElement?.id);
+const commands=()=>keyboardPage.evaluate(()=>window.__toolbarCommands.slice());
+await keyboardPage.keyboard.press('Tab');
+assert.equal(await focusId(),'sound','Tab should enter the toolbar at its first native button');
+await keyboardPage.keyboard.press('ArrowRight');
+assert.equal(await focusId(),'next','ArrowRight should move toolbar focus without advancing');
+assert.deepEqual(await commands(),[]);
+await keyboardPage.keyboard.press('Enter');
+assert.deepEqual(await commands(),['next'],'Enter should advance exactly once');
+await keyboardPage.keyboard.press('ArrowRight');
+assert.equal(await focusId(),'pause');
+await keyboardPage.keyboard.press('Space');
+assert.deepEqual(await commands(),['next','pause'],'Space should pause exactly once');
+await keyboardPage.waitForFunction(()=>document.querySelector('#pause')?.textContent==='Resume');
+await keyboardPage.keyboard.press('ArrowLeft');
+assert.equal(await focusId(),'next');
+assert.deepEqual(await commands(),['next','pause'],'Toolbar arrows should only move focus');
+await keyboardPage.evaluate(()=>document.activeElement?.blur());
+await keyboardPage.keyboard.press('ArrowRight');
+assert.deepEqual(await commands(),['next','pause','next'],'ArrowRight outside toolbar should advance');
+await keyboardPage.screenshot({path:'screenshots/toolbar-desktop.png'});
+await keyboardPage.close();
 const page=await browser.newPage({viewport:{width:1280,height:720}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
 // CI serves the dist directory at / while the published bundle uses /castaway/.
@@ -89,9 +124,9 @@ await mobile.waitForSelector('canvas',{timeout:20000});
 await mobile.waitForTimeout(1800);
 assert.equal(await mobile.locator('canvas').count(),1);
 await verifyWebGL(mobile,'mobile');
-await mobile.locator('#next').click();
+await mobile.locator('#next').tap();
 assert.match(await mobile.locator('#name').innerText(),/Day/);
-await mobile.locator('#pause').click();
+await mobile.locator('#pause').tap();
 await mobile.waitForFunction(()=>document.querySelector('#pause')?.textContent==='Resume');
 await mobile.locator('#night').click();
 await mobile.waitForFunction(()=>document.querySelector('#night')?.textContent==='Day');
