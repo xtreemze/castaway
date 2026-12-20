@@ -64,3 +64,33 @@ test('authored elbow hinges articulate free acting and stay within limits',()=>{
   assert.ok(Math.abs(pose.elbows[1][0])>.15);
   assert.ok(pose.elbows.every(angles=>angles.every(v=>Number.isFinite(v)&&Math.abs(v)<1)));
 });
+
+test('turns and head cues stay continuous at 60 Hz across every route',()=>{
+  const routes=[...LEGACY_KINDS.map(kind=>({kind})),...EVENTS.map(e=>({originalId:e.id}))];
+  for(const route of routes){
+    let previous=sampleActorPerformance(route);
+    for(let i=1;i<=1800;i++){
+      const current=sampleActorPerformance({...route,time:i/60});
+      for(const joint of ['root','head']){
+        current[joint].forEach((value,axis)=>{
+          const delta=value-previous[joint][axis];
+          assert.ok(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<.12,
+            JSON.stringify({...route,joint,axis,time:i/60}));
+        });
+      }
+      previous=current;
+    }
+  }
+});
+test('nap follows the walk and the waving arm clears the face',()=>{
+  for(const reducedMotion of [false,true]){
+    const nap=time=>sampleActorPerformance({kind:'sleep',time,reducedMotion});
+    for(const time of [4,8,25,27])assert.equal(Math.abs(nap(time).root[2]),0);
+    assert.equal(nap(15).root[2],-Math.PI/2);
+    assert.equal(nap(15).expression.blink,1);
+  }
+  const wave=sampleActorPerformance({kind:'wave',time:12});
+  assert.ok(wave.arms[1][2]>Math.PI/2);
+  assert.ok(Math.abs(wave.arms[1][0])<.01);
+  assert.ok(wave.elbows[1][2]>0);
+});

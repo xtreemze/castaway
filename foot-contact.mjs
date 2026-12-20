@@ -7,13 +7,13 @@ import {heightAt} from './world-terrain.mjs';
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const smooth=v=>{const x=clamp(v);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
-const WALK={start:1,end:9,stance:.58,lift:.105};
+const WALK={start:1,end:9,stop:8,stance:.58,lift:.105};
 const RUN={start:9,end:22,stance:.53,lift:.17};
 const RETURN={start:25,end:30,stance:.58,lift:.105};
 // Departure includes two more authored routes before the normal return.
 const LAUNCH={start:14,end:22,stance:.58,lift:.105};
-const DEPART_RETURN={start:24,end:30,stance:.58,lift:.105};
-const NO_TRAVEL=new Set(['idle','sleep','dance','portable-shade','crab-handshake','sundial','return-to-sender']);
+const DEPART_RETURN={start:24,end:30,stop:29,stance:.58,lift:.105};
+const NO_TRAVEL=new Set(['idle','dance','portable-shade','crab-handshake','sundial','return-to-sender']);
 const ANKLE_HEIGHT=.09;
 const HALF_STANCE=.18;
 
@@ -57,7 +57,7 @@ function plant(kind,t,side,range){
     planted:false,
   };
 }
-export function sampleFootContacts(kind,time){
+export function travelWindow(kind,time){
   const t=Number.isFinite(time)?clamp(time,0,30):0;
   const range=kind==='run'?(t>=RUN.start&&t<=RUN.end?RUN:null):
     NO_TRAVEL.has(kind)?null:
@@ -67,6 +67,11 @@ export function sampleFootContacts(kind,time){
   const weight=range
     ?smooth((t-range.start)/.55)*(1-smooth((t-(range.end-.85))/.85))
     :0;
+  return {range,weight};
+}
+export function sampleFootContacts(kind,time){
+  const t=Number.isFinite(time)?clamp(time,0,30):0;
+  const {range,weight}=travelWindow(kind,t);
   if(weight<=0)return {weight:0,left:null,right:null};
   return {weight,left:plant(kind,t,-1,range),right:plant(kind,t,1,range)};
 }

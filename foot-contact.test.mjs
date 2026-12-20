@@ -6,9 +6,11 @@ import {positionAt} from './scene-choreography.mjs';
 
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 test('no IK outside travel and authored quiet performance',()=>{
-  for(const kind of ['idle','sleep','dance'])for(const t of [0,1,4,10,20,30]){
+  for(const kind of ['idle','dance'])for(const t of [0,1,4,10,20,30]){
     const p=sampleFootContacts(kind,t);assert.equal(p.weight,0);
   }
+  for(const time of [0,1,9,10,20,25,30])assert.equal(sampleFootContacts('sleep',time).weight,0);
+  for(const time of [4,27])assert.equal(sampleFootContacts('sleep',time).weight,1);
   assert.equal(sampleFootContacts('fish',0).weight,0);
   assert.equal(sampleFootContacts('fish',9).weight,0);
   assert.equal(sampleFootContacts('run',9).weight,0);
