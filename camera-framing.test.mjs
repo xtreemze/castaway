@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stageFitDistance,sampleStageProjection,STAGE_FRAME_POINTS} from './camera-framing.mjs';
+import {stageFitDistance,sampleStageProjection,STAGE_FRAME_POINTS,orbitZoomLimits,resizeOrbitDistance,WIDE_ORBIT_DISTANCE} from './camera-framing.mjs';
 
 const direction=[12,8,17], fov=40;
 test('landmarks cover all story-bearing set pieces at every aspect',()=>{
@@ -33,6 +33,30 @@ test('invalid aspect, camera directions and margins are rejected',()=>{
   assert.throws(()=>stageFitDistance(1,40,[0,0,0]),RangeError);
   assert.throws(()=>stageFitDistance(1,40,[0,1,0]),RangeError);
   assert.throws(()=>stageFitDistance(1,40,direction,{marginX:2}),RangeError);
+});
+test('a manually reset wide orbit stays fully framed through rotation and round-trip resize',()=>{
+  const landscape=1280/720,portrait=390/844;
+  const initial=stageFitDistance(landscape,fov,direction,{minDistance:WIDE_ORBIT_DISTANCE});
+  const next=resizeOrbitDistance(initial,landscape,portrait,fov,direction);
+  assert.ok(next>initial*1.3);
+  assert.ok(sampleStageProjection(portrait,fov,direction,next).every(([x,y])=>Math.abs(x)<.91&&Math.abs(y)<.74));
+  assert.ok(Math.abs(resizeOrbitDistance(next,portrait,landscape,fov,direction)-initial)<1e-8);
+});
+test('manual zoom retains its relative framing around an off-center focus',()=>{
+  const focus=[.85,1.1,.45],angle=[-10,7,12],landscape=844/390,portrait=390/844;
+  const fit=a=>stageFitDistance(a,fov,angle,{focus,minDistance:WIDE_ORBIT_DISTANCE});
+  const zoom=fit(landscape)*.8;
+  const resized=resizeOrbitDistance(zoom,landscape,portrait,fov,angle,focus);
+  assert.ok(Math.abs(resized/fit(portrait)-.8)<1e-8);
+  assert.ok(Math.abs(resizeOrbitDistance(resized,portrait,landscape,fov,angle,focus)-zoom)<1e-8);
+});
+test('portrait zoom-out ceiling respects the fitted stage distance',()=>{
+  const portrait=390/844;
+  const distance=stageFitDistance(portrait,fov,direction,{minDistance:WIDE_ORBIT_DISTANCE});
+  const limits=orbitZoomLimits(portrait,fov,direction);
+  assert.ok(distance>37,'regression fixture exceeds the old hard zoom ceiling');
+  assert.ok(limits.max>distance*1.25,'zoom-out cannot force the fitted camera closer');
+  assert.equal(orbitZoomLimits(16/9,fov,direction).max,37);
 });
 
 // Preserve worker-runtime authored-shot and temporal damping contracts.

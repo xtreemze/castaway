@@ -108,3 +108,34 @@ rig.actor.updateWorldMatrix(true,true);
 const diplomaticWrist=rig.hands[1].getWorldPosition(new T.Vector3());
 assert.ok(diplomaticWrist.distanceTo(new T.Vector3(...greeting.position))<.051,
  'crab greeting must accurately position the glove-bearing wrist');
+
+// Under the volume-preserving impact deformation, local bone lengths still
+// represent the true constraint. A world-space solver used unscaled lengths
+// and missed these otherwise-reachable targets.
+for(const angle of [0,.9,2.1]) {
+  rig.actor.rotation.set(0,angle,0);
+  rig.actor.scale.set(1.05,.86,1.05);
+  rig.torso.rotation.set(.28,.11,-.15);
+  rig.pelvis.position.y=-.105;
+  rig.arms[1].rotation.set(0,0,0);
+  rig.elbows[1].rotation.set(0,0,0);
+  rig.actor.updateWorldMatrix(true,true);
+  const arm=rig.arms[1];
+  const wristGoal=arm.parent.localToWorld(arm.position.clone().add(new T.Vector3(.13,-.52,.17)));
+  const reach=rig.applyHandIK('original',15,wristGoal.toArray(),1);
+  assert.ok(reach.withinReach);
+  assert.ok(rig.hands[1].getWorldPosition(new T.Vector3()).distanceTo(wristGoal)<1e-6,
+    'squashed, rotated wrist missed its reachable goal');
+  rig.legs.forEach(j=>j.rotation.set(0,0,0));
+  rig.knees.forEach(j=>j.rotation.set(0,0,0));
+  rig.ankles.forEach(j=>j.rotation.set(0,0,0));
+  const footGoals=rig.legs.map((leg,i)=>leg.parent.localToWorld(
+    leg.position.clone().add(new T.Vector3(i===0?-.11:.11,-.55,.14))));
+  const results=rig.applyFootIK({weight:1,left:{position:footGoals[0].toArray(),planted:true},
+    right:{position:footGoals[1].toArray(),planted:true}});
+  results.forEach((result,i)=>{
+    assert.ok(result.withinReach);
+    assert.ok(rig.ankles[i].getWorldPosition(new T.Vector3()).distanceTo(footGoals[i])<1e-6,
+      'squashed, rotated ankle missed its reachable goal');
+  });
+}

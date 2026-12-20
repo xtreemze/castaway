@@ -32,7 +32,66 @@ async function snapshotCrabBeat(page,seconds,label){
  await page.waitForTimeout(180); // permit a fully rendered animation frame
  await page.screenshot({path:'screenshots/crab-'+label+'-'+String(seconds).replace('.','_')+'.png'});
 }
-const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--no-sandbox']});
+const browser=await chromium.launch({headless:true,...(process.env.CASTAWAY_CHROMIUM_PATH?{executablePath:process.env.CASTAWAY_CHROMIUM_PATH}:{}),args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--no-sandbox']});
+// Inspect a real painted Three.js frame, rather than only testing the math.
+// This also verifies that the canonical world is visible in both render backends.
+for(const mode of ['worker','main']){
+ const qa=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+ const errors=[];qa.on('pageerror',error=>errors.push(error.message));
+ await qa.route('**/castaway/assets/**',route=>route.continue({url:route.request().url().replace('/castaway/assets/','/assets/')}));
+ await qa.addInitScript(()=>{
+  if(!localStorage.getItem('castaway-world-v2'))localStorage.setItem('castaway-world-v2',JSON.stringify({
+   version:2,narrative:{day:7,coconuts:3,raftProgress:2},original:{flags:['sundial_built','pier_inspected','bottle_sent','crab_met']},
+   current:{family:'legacy',id:'0',elapsed:0},
+  }));
+ });
+ const url='http://127.0.0.1:4173/?inspectScene=1'+(mode==='main'?'&renderThread=main':'');
+ const inspect=()=>qa.evaluate(()=>window.__castawayInspectScene());
+ const inspectUntil=async(predicate,label)=>{
+  for(let i=0;i<40;i++){const state=await inspect();if(predicate(state))return state;await qa.waitForTimeout(50)}
+  throw new Error(mode+' did not reach '+label);
+ };
+ const ready=async()=>{
+  await qa.waitForFunction(()=>document.documentElement.dataset.castawayFrame==='ready',null,{timeout:20000});
+  assert.equal(await qa.evaluate(()=>document.documentElement.dataset.castawayRenderer),mode);
+ };
+ await qa.goto(url);await ready();
+ const expected={stick:true,pebbles:8,sign:true,bottle:true,cork:true,crab:true,glove:true,raftLogs:2,coconuts:3};
+ assert.deepEqual((await inspect()).fixtures,expected,mode+' committed fixtures on the neutral stage');
+ await qa.locator('#pause').click();await qa.locator('#reset').click();
+ const landscape=(await inspectUntil(state=>!state.camera.automaticFraming,'reset view')).camera;
+ const fitted=camera=>assert.ok(camera.maxX<.92&&camera.maxY<.75,mode+' stage clipped: '+JSON.stringify(camera));
+ fitted(landscape);
+ await qa.setViewportSize({width:390,height:844});
+ const portrait=(await inspectUntil(state=>Math.abs(state.camera.aspect-390/844)<.001,'portrait aspect')).camera;fitted(portrait);
+ assert.ok(portrait.radius>landscape.radius*1.3,mode+' portrait fit must pull back');
+ await qa.screenshot({path:'screenshots/committed-portrait-'+mode+'.png'});
+ await qa.mouse.move(195,422);await qa.mouse.wheel(0,200);
+ const zoomed=(await inspectUntil(state=>state.camera.radius>portrait.radius,'portrait zoom-out')).camera;
+ assert.ok(zoomed.radius>portrait.radius,mode+' portrait zoom-out must not snap inward');
+ await qa.locator('#reset').click();
+ await qa.setViewportSize({width:1280,height:720});
+ const roundtrip=(await inspectUntil(state=>Math.abs(state.camera.aspect-1280/720)<.001&&Math.abs(state.camera.radius-landscape.radius)<.1,'landscape fit')).camera;fitted(roundtrip);
+ assert.ok(Math.abs(roundtrip.radius-landscape.radius)<.1,mode+' aspect roundtrip drifted');
+ await qa.screenshot({path:'screenshots/committed-landscape-'+mode+'.png'});
+ await qa.setViewportSize({width:844,height:390});
+ assert.equal(await qa.locator('#help').isVisible(),false,'short landscape help overlaps controls');
+ const bar=await qa.locator('ui-toolbar').boundingBox();assert.ok(bar.x>=0&&bar.x+bar.width<=844,'landscape toolbar overflow');
+ await qa.screenshot({path:'screenshots/committed-phone-landscape-'+mode+'.png'});
+ await qa.reload();await ready();
+ assert.deepEqual((await inspect()).fixtures,expected,mode+' saved fixtures after reload');
+ // A replay suppresses only the objects owned by the active vignette.
+ await qa.goto(url+'&storyPreview=sundial&storyTime=0');await ready();
+ assert.deepEqual((await inspect()).fixtures,{...expected,stick:false,pebbles:0});
+ await qa.evaluate(()=>window.__castawayPreviewSeek(15));
+ const staged=await inspectUntil(state=>Math.abs(state.seconds-15)<.01,'paused seek');assert.deepEqual(staged.fixtures,expected);
+ const progress=await qa.locator('#bar').evaluate(el=>parseFloat(el.style.width));
+ assert.ok(Math.abs(progress-50)<.2,mode+' paused preview progress did not update: '+progress);
+ await qa.goto(url+'&storyPreview=return-to-sender&storyTime=0');await ready();
+ assert.deepEqual((await inspect()).fixtures,{...expected,cork:false});
+ assert.deepEqual(errors,[],errors.join('\n'));
+ await qa.close();
+}
 // Exercise the real SDK toolbar and command transport, not just click targets.
 const keyboardPage=await browser.newPage({viewport:{width:1280,height:720}});
 await keyboardPage.addInitScript(()=>{

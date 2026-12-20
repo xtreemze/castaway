@@ -5,6 +5,7 @@ import {ISLAND,heightForRadius} from './world-terrain.mjs';
 // narrow portrait screens without changing the diorama camera's orbit angle.
 const CROWN=[-1.4,4.8,-.7];
 export const FRAME_TARGET=Object.freeze([0,1,0]);
+export const WIDE_ORBIT_DISTANCE=Math.hypot(12,8,17);
 export const STAGE_FRAME_POINTS=Object.freeze((()=>{
   const points=[];
   for(let i=0;i<64;i++){
@@ -59,11 +60,14 @@ export function stageFitDistance(aspect,fovDegrees,direction,opts={}){
   const {d,r,up}=basis(direction);
   const tanHalf=Math.tan(fovDegrees*Math.PI/360);
   const marginX=opts.marginX??.9,marginY=opts.marginY??.73;
+  const focus=opts.focus??FRAME_TARGET;
+  if(!Array.isArray(focus)||focus.length!==3||!focus.every(Number.isFinite))
+    throw new TypeError('Finite frame focus required');
   if(marginX<=0||marginX>1||marginY<=0||marginY>1)
     throw new RangeError('Invalid frame margins');
   let distance=Math.max(0,opts.minDistance??0);
   for(const point of STAGE_FRAME_POINTS){
-    const rel=point.map((v,i)=>v-FRAME_TARGET[i]);
+    const rel=point.map((v,i)=>v-focus[i]);
     const depth=dot(rel,d);
     distance=Math.max(distance,
       depth+Math.abs(dot(rel,r))/(aspect*tanHalf*marginX),
@@ -72,12 +76,27 @@ export function stageFitDistance(aspect,fovDegrees,direction,opts={}){
   return distance+.05;
 }
 
-export function sampleStageProjection(aspect,fovDegrees,direction,distance){
+export function sampleStageProjection(aspect,fovDegrees,direction,distance,focus=FRAME_TARGET){
   const {d,r,up}=basis(direction),tanHalf=Math.tan(fovDegrees*Math.PI/360);
   if(!(distance>0))throw new RangeError('Positive distance required');
   return STAGE_FRAME_POINTS.map(point=>{
-    const rel=point.map((v,i)=>v-FRAME_TARGET[i]);
+    const rel=point.map((v,i)=>v-focus[i]);
     const depth=distance-dot(rel,d);
     return [dot(rel,r)/(depth*tanHalf*aspect),dot(rel,up)/(depth*tanHalf)];
   });
+}
+
+// Keep a user-selected zoom relative to the stage's fit distance, not absolute
+// world metres. This preserves manual framing and frozen reduced-motion shots
+// when the viewport changes between landscape and portrait.
+function fitOrbit(aspect,fovDegrees,direction,focus){
+  return stageFitDistance(aspect,fovDegrees,direction,{focus,minDistance:WIDE_ORBIT_DISTANCE});
+}
+export function orbitZoomLimits(aspect,fovDegrees,direction,focus=FRAME_TARGET){
+  return {min:6,max:Math.max(37,fitOrbit(aspect,fovDegrees,direction,focus)*1.55)};
+}
+export function resizeOrbitDistance(distance,oldAspect,newAspect,fovDegrees,direction,focus=FRAME_TARGET){
+  const next=distance*fitOrbit(newAspect,fovDegrees,direction,focus)/fitOrbit(oldAspect,fovDegrees,direction,focus);
+  const {min,max}=orbitZoomLimits(newAspect,fovDegrees,direction,focus);
+  return Math.min(max,Math.max(min,next));
 }
