@@ -265,20 +265,20 @@ assert.equal(await page.locator('#name').innerText()!=='',true);
 // A canonical snapshot must survive worker and explicit main-thread fallback reloads.
 // Use isolated browser contexts so legacy migration and a saved active episode are real.
 for(const mode of ['worker','main']){
- const context=await browser.newContext({viewport:{width:390,height:844}});
+ // Seed the isolated origin before any scene can checkpoint a fresh day-one
+ // world. Subsequent reloads see only the app's own migration and checkpoints.
+ const context=await browser.newContext({viewport:{width:390,height:844},storageState:{
+  cookies:[],origins:[{origin:'http://127.0.0.1:4173',localStorage:[
+   {name:'castaway-story-v1',value:JSON.stringify({day:7,coconuts:3,raftProgress:2,seen:{2:2}})},
+   {name:'castaway-original-story-v1',value:JSON.stringify({seed:321,played:['crab-handshake'],flags:['crab_met'],lastMechanism:'status-inversion',episode:1})},
+  ]}],
+ }});
  const resume=await context.newPage();
  resume.on('pageerror',error=>errors.push(mode+' resume: '+error.message));
  await resume.route('**/castaway/assets/**',route=>route.continue({url:route.request().url().replace('/castaway/assets/','/assets/')}));
  const suffix=mode==='main'?'?renderThread=main':'';
  const url='http://127.0.0.1:4173/'+suffix;
  await resume.goto(url,{waitUntil:'load'});
- // Seed only v1 data; the next boot must migrate without modifying those keys.
- await resume.evaluate(()=>{
-  localStorage.clear();
-  localStorage.setItem('castaway-story-v1',JSON.stringify({day:7,coconuts:3,raftProgress:2,seen:{2:2}}));
-  localStorage.setItem('castaway-original-story-v1',JSON.stringify({seed:321,played:['crab-handshake'],flags:['crab_met'],lastMechanism:'status-inversion',episode:1}));
- });
- await resume.reload({waitUntil:'load'});
  await resume.waitForFunction(()=>document.documentElement.dataset.castawayFrame==='ready',null,{timeout:20000});
  assert.equal(await resume.evaluate(()=>document.documentElement.dataset.castawayRenderer),mode);
  await resume.waitForFunction(()=>JSON.parse(localStorage.getItem('castaway-world-v2')||'null')?.current?.family==='legacy',null,{timeout:10000});
