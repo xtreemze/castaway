@@ -34,6 +34,24 @@ export function setupControls(preview,onVisibility){
    $('episodes').append(link);
  }
  const dialog=$('library');
+ const ui=$('ui');
+ $('watch').addEventListener('click',()=>{
+   dialog.close();
+   if($('pause').textContent==='Resume')$('pause').click();
+   ui.inert=true;
+   ui.classList.add('watching');
+ });
+ function reveal(){
+   if(!ui.classList.contains('watching'))return;
+   ui.classList.remove('watching');
+   ui.inert=false;
+ }
+ document.addEventListener('pointerdown',reveal);
+ document.addEventListener('keydown',event=>{
+   if(!ui.classList.contains('watching'))return;
+   reveal();
+   if(event.key==='Escape')$('browse').focus();
+ });
  $('browse').addEventListener('click',()=>{dialog.showModal();onVisibility()});
  dialog.addEventListener('close',onVisibility);
  dialog.addEventListener('click',e=>{

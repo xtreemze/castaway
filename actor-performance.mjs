@@ -34,7 +34,7 @@ function attenuate(values,scale){for(let i=0;i<values.length;i++)values[i]*=scal
  * No mutating cached skeleton state, frame-rate-dependent easing, or RNG.
  */
 export function sampleActorPerformance({
-  kind='idle',originalId=null,time=0,worldTime=time,reducedMotion=false,
+  kind='idle',episode=0,originalId=null,time=0,worldTime=time,reducedMotion=false,
 }={}){
   const t=clamp(Number.isFinite(time)?time:0,0,30);
   const clock=Number.isFinite(worldTime)?worldTime:t;
@@ -145,6 +145,55 @@ export function sampleActorPerformance({
     }
   }
 
+  // Look first, then move. Hold the reaction long enough to read in silhouette.
+  if(!originalId){
+    const surprise=window(t,19.5,19.86,20.14,20.8);
+    const inspection=window(t,20.8,21.5,23.5,24.8);
+    if(kind==='idle'){
+      const visitor=episode===11?window(t,8,9.3,25,26):window(t,10.8,11.3,20.9,22);
+      face[0]+=(episode===11?.43:-.36)*visitor;
+      face[1]+=.46*visitor;
+      if(episode===11)body[0]+=.16*window(t,11,11.45,11.65,12.2);
+      else height-=.065*window(t,10.7,11,11.15,11.55);
+    }
+    if(kind==='run'){
+      const winded=window(t,21.8,22.5,25,27);
+      body[0]+=(.54+.05*Math.sin(t*7))*winded;
+      face[1]+=.52*winded;
+    }
+    if(kind==='wave'){
+      const doubleTake=window(t,17.5,17.95,21.6,22.4);
+      face[1]+=.58*doubleTake;
+      face[0]+=.31*doubleTake;
+      arms[1][2]-=.95*doubleTake;
+      elbows[1][2]+=.51*window(t,20.4,20.65,21,21.5);
+    }
+    if(kind==='fish'||kind==='alarm'){
+      face[1]+=.51*window(t,20,20.8,21.3,22.3)-.35*window(t,19,19.6,19.8,20.5);
+      face[0]-=.33*surprise;
+      body[0]+=.28*inspection;
+    }
+    if(kind==='dance'){
+      const drenched=window(t,19,19.5,23,24.8);
+      face[0]-=.51*window(t,16,17,18.9,19.3);
+      body[0]+=.26*drenched;
+      for(const limb of [...arms,...legs,...elbows])attenuate(limb,1-.94*drenched);
+      height*=1-drenched;
+      body[2]*=1-drenched;
+      face[2]*=1-drenched;
+    }
+    if(['build','raft','depart','coconut'].includes(kind)){
+      face[0]+=.32*inspection;
+      face[1]+=.42*inspection;
+      face[2]-=.2*inspection;
+    }
+  }else if(originalId==='return-to-sender'){
+    face[0]+=.43*window(t,27.7,28.2,28.5,29.3);
+  }else if(originalId==='pier-to-nowhere'){
+    face[0]+=.4*window(t,20.5,21.3,23.7,25);
+    face[1]-=.43*window(t,23.6,24.5,25.9,26.8);
+  }
+
   // Gait is driven by route distance, not time since the preceding frame.
   // Its amplitude naturally approaches zero when the route stops.
   legs[0][0]+=motion.leftLeg;
@@ -172,6 +221,8 @@ export function sampleActorPerformance({
   const scaleY=1-squash;
   const scaleXZ=1/Math.sqrt(scaleY);
   const expression=expressionAt(originalId?'idle':kind,t);
+  if(!originalId&&kind==='dance')expression.blink=Math.max(expression.blink,window(t,19.2,19.34,20.1,20.35));
+  if(!originalId&&kind==='idle'&&episode===0)expression.gazeY+=.86*window(t,10.7,11,20.95,21.4);
   face[0]-=expression.shock*.18;
 
   if(reducedMotion){
@@ -193,6 +244,18 @@ export function sampleActorPerformance({
     elbows[1][2]-=.5*rest;
     arms[0][0]-=.6*rest;
     face[2]+=.08*rest;
+  }
+  if(originalId==='portable-shade'||originalId==='sundial'){
+    const nap=originalId==='sundial';
+    const sit=window(t,nap?25:25.5,nap?26.6:26.8,28.6,30);
+    height-=.47*sit;
+    for(const [i,leg] of legs.entries()){
+      leg[0]-=1.15*sit;
+      leg[2]+=(i===0?-.21:.21)*sit;
+      arms[i][2]+=(i===0?-.32:.32)*sit;
+    }
+    face[0]+=(nap?.41:.1)*sit;
+    if(nap)expression.blink=Math.max(expression.blink,sit);
   }
   const grip=gripAt(originalId?'idle':kind,t);
   return {

@@ -13,9 +13,10 @@ export function framingEase(dt){
 // Frame the action and its destination together. Keep the whole island for
 // establishing shots, a manual reset and the quiet closing beat.
 const shots={
+ idle:[0,1.42,.25,9.4],
  fish:[1.4,.49,2.4,10.6], coconut:[-1.25,1.9,-.15,10.8],
- run:[0,1.05,1.05,10], wave:[2.3,1.2,.7,8.4], alarm:[2.1,1.2,.8,9],
- build:[1.25,1,.6,8.8], raft:[1.4,1,.9,9], dance:[0,1.05,.2,8.6],
+ run:[0,1.05,1.05,10], wave:[2.75,1,.75,8.8], alarm:[2.55,.59,1.95,10.6],
+ build:[1.25,1,.6,8.8], raft:[1.4,1,.9,9], dance:[0,1.45,.2,9.5],
  sleep:[-.9,.95,-.35,8.6], depart:[1.7,.48,2.7,13.2],
  'portable-shade':[0,1.28,.2,8.4],sundial:[.1,1,.35,8.7],
  'return-to-sender':[.75,.52,1.85,12.4],'pier-to-nowhere':[3.7,.95,.8,11]

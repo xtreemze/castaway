@@ -58,6 +58,8 @@ No survival training is required. The castaway has already undertaken enough tra
 
 Open **Scenes** to browse the island’s 17 episodes. Pick one and press Play. To resume your expedition, open **Scenes** again and choose **Return to the story**. The camera moves closer for the action. Dragging or zooming takes control, and **Reset view** restores the wide shot with automatic framing from the next episode.
 
+For an uninterrupted view, choose **Scenes → Just watch**. The castaway will conduct his affairs without commentary. Tap the island or press **Esc** to bring back the controls.
+
 **A word about sound:** The island is quiet until you enable audio. Browsers require a visitor's interaction before allowing it. Once invited, procedural ambience and comic effects can accompany the waves and mishaps.
 
 **A word about patience:** The animation continues autonomously. Missing a scene is no cause for alarm; the island is not in a hurry.

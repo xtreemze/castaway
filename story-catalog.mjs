@@ -10,8 +10,8 @@ export const EVENTS = Object.freeze([
       'He painstakingly fastens a broad leaf above his hat.',
       'He stands proudly beneath his invention.',
       'A gentle breeze turns the leaf behind his head.',
-      'He follows the shadow in a very slow circle.',
-      'He gives up, sits in the shadow of the actual palm.'
+      'He follows the shade in a dignified circle.',
+      'He settles under the palm.'
     ],
     animation:{anticipation:1.4,impact:0.2,hold:1.5,secondary:'leaf lag and beard settling'},
     sound:['soft leaf rustle','hat tap','one gentle gust'],
@@ -21,7 +21,7 @@ export const EVENTS = Object.freeze([
     id:'crab-handshake',title:'Diplomatic Relations',kind:'gag',origin:'original',mechanism:'status-inversion',
     durationSec:30,actors:['castaway','crab'],props:['leaf glove'],requires:[],effects:['crab_met'],
     phases:[
-      'A crab emerges from the sand beside the quay.',
+      'A visitor arrives without an appointment.',
       'The castaway adjusts his leaf glove and bows.',
       'He extends his hand with grand ceremony.',
       'The crab takes the glove and walks away wearing it.',
@@ -41,7 +41,7 @@ export const EVENTS = Object.freeze([
       'He measures a shadow with scholarly satisfaction.',
       'A palm frond tilts and creates a second, bigger shadow.',
       'He compares the two, confused.',
-      'He puts his marker aside and takes a nap.'
+      'He takes a well-earned nap.'
     ],
     animation:{anticipation:1.2,impact:0,hold:1.7,secondary:'palm swaying and thoughtful head tilt'},
     sound:['pebbles clicking','palm rustle','sigh'],
@@ -50,14 +50,14 @@ export const EVENTS = Object.freeze([
   {
     id:'return-to-sender',title:'Return to Sender',kind:'gag',origin:'original',mechanism:'misunderstanding',
     durationSec:30,actors:['castaway','crab'],props:['bottle','paper','cork'],requires:['crab_met'],effects:['bottle_sent'],
-    phases:['He writes a carefully folded distress note.','He seals it in a bottle.','He launches the bottle into the outgoing current.','The bottle washes immediately onto the opposite side of the quay.','A crab carries it back to his feet.','He accepts the delivery with a formal nod.'],
+    phases:['He considers the cost of postage.','He seals it in a bottle.','He entrusts his letter to the tide.','The current takes a shortcut.','A crab carries it back to his feet.','He accepts the delivery with a formal nod.'],
     animation:{anticipation:1.3,impact:0.2,hold:1.8,secondary:'bottle bobbing'},sound:['cork pop','surf swish','crab footsteps'],
     accessibilitySummary:'A distress bottle washes back and a crab dutifully returns it.'
   },
   {
     id:'pier-to-nowhere',title:'The Magnificent Pier',kind:'milestone',origin:'original',mechanism:'anticlimax',
     durationSec:30,actors:['castaway'],props:['planks','quay','sign'],requires:[],effects:['pier_inspected'],
-    phases:['He studies the quay with great seriousness.','He sets the final plank and checks its alignment.','He proudly marches to the end.','The tide slips outward, leaving his pier above bare sand.','He looks from the dry pier to the distant water.','He puts out a tiny sign reading OPEN TOMORROW.'],
+    phases:['He studies the quay with great seriousness.','The last plank settles into place.','He proudly marches to the end.','The tide slips outward, leaving his pier above bare sand.','He looks from the dry pier to the distant water.','He posts the new opening hours.'],
     animation:{anticipation:1.4,impact:0,hold:2,secondary:'gentle retreating water'},sound:['wood click','tide ebb','wood sign tap'],
     accessibilitySummary:'He completes a pier, only for the tide to retreat beyond it.'
   }
