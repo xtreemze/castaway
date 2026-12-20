@@ -89,6 +89,23 @@ for(const mode of ['worker','main']){
  assert.ok(Math.abs(progress-50)<.2,mode+' paused preview progress did not update: '+progress);
  await qa.goto(url+'&storyPreview=return-to-sender&storyTime=0');await ready();
  assert.deepEqual((await inspect()).fixtures,{...expected,cork:false});
+ await qa.evaluate(()=>window.__castawayPreviewSeek(21));
+ const afloat=await inspectUntil(state=>state.seconds===21,'floating bottle');
+ assert.ok(Math.abs(afloat.bottlePosition[1]-afloat.waterAtBottle-.07)<1e-6);
+ await qa.screenshot({path:'screenshots/bottle-afloat-'+mode+'.png'});
+ await qa.evaluate(()=>{
+  const world=JSON.parse(localStorage.getItem('castaway-world-v2'));
+  world.current={family:'legacy',id:'3',elapsed:13};
+  localStorage.setItem('castaway-world-v2',JSON.stringify(world));
+ });
+ await qa.goto(url);await ready();
+ const running=await inspectUntil(state=>state.footprintCount>0,'running foot contact');
+ await qa.locator('#pause').click();
+ await qa.waitForFunction(()=>document.querySelector('#pause').textContent==='Resume');
+ const paused=await inspect();
+ assert.ok(paused.footprintCount>=running.footprintCount);
+ assert.equal((await inspect()).footprintCount,paused.footprintCount);
+
  assert.deepEqual(errors,[],errors.join('\n'));
  await qa.close();
 }
