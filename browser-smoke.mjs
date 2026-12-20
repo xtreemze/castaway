@@ -210,6 +210,25 @@ await mobile.screenshot({path:'screenshots/mobile-390x844.png',fullPage:true});
 await mobile.goto('http://127.0.0.1:4173/?storyPreview=crab-handshake&storyTime=0',{waitUntil:'load'});
 await mobile.waitForSelector('canvas');
 for(const t of [8,20,25])await snapshotCrabBeat(mobile,t,'mobile');
+// The menu is reachable on a narrow phone and previews never replace a save.
+await mobile.setViewportSize({width:320,height:568});
+for(const button of await mobile.locator('ui-toolbar button,#browse').all()){
+ const box=await button.boundingBox();
+ assert.ok(box.width>=44&&box.height>=44&&box.x>=0&&box.x+box.width<=320,'clipped mobile control');
+ assert.ok(await button.getAttribute('aria-label'));
+}
+await mobile.locator('#browse').tap();
+assert.equal(await mobile.locator('#episodes a').count(),17);
+const savedBeforePreview=await mobile.evaluate(()=>localStorage.getItem('castaway-world-v2'));
+await mobile.locator('#episodes a[href="?storyPreview=episode-1"]').tap();
+await mobile.waitForFunction(()=>document.documentElement.dataset.castawayFrame==='ready',null,{timeout:20000});
+assert.match(await mobile.locator('#name').innerText(),/Gone fishing/);
+await mobile.evaluate(()=>window.__castawayPreviewSeek(15));
+await mobile.waitForFunction(()=>document.querySelector('#track').getAttribute('aria-valuenow')==='50');
+assert.equal(await mobile.evaluate(()=>localStorage.getItem('castaway-world-v2')),savedBeforePreview);
+await mobile.locator('#browse').tap();
+await mobile.keyboard.press('Escape');
+assert.equal(await mobile.locator('#library').isVisible(),false);
 await mobile.close();
 await page.goto('http://127.0.0.1:4173/?storyPreview=crab-handshake&storyTime=0',{waitUntil:'load'});
 await page.waitForSelector('canvas');

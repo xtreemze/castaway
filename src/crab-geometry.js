@@ -4,6 +4,7 @@ export function createCrab({T,ball,rod,material}){
  const crab=new T.Group();
  const shell=material('#d75e3f'),accent=material('#a63a2e');
  const eyeWhite=material('#fff7db'),pupil=material('#24323c');
+ const walkers=[];
  const body=ball(.31,shell,0,.12,0,crab);
  body.scale.set(1.2,.57,.94);
  for(const side of [-1,1]){
@@ -12,7 +13,11 @@ export function createCrab({T,ball,rod,material}){
   ball(.055,pupil,side*.19,.51,.27,crab);
   for(let i=0;i<3;i++){
    const z=-.21+i*.16;
-   rod([side*.25,.07,z],[side*(.55+i*.03),-.05,z-.08],.036,accent,crab);
+   const leg=new T.Group();
+   leg.position.set(side*.25,.07,z);crab.add(leg);
+   rod([0,0,0],[side*.19,.095,-.04],.042,accent,leg);
+   rod([side*.19,.095,-.04],[side*(.30+i*.03),-.12,-.08],.033,shell,leg);
+   walkers.push({leg,side,phase:(i+(side>0?1:0))*Math.PI});
   }
  }
  const claws=[];
@@ -25,5 +30,12 @@ export function createCrab({T,ball,rod,material}){
    rod([side*.27,.08,.10],[side*.42,.08,.10+forward*.085],.045,shell,claw);
   claws.push(claw);
  }
- return {crab,claws};
+ function walk(time,amount){
+   for(const {leg,side,phase} of walkers){
+     const step=time*13+phase;
+     leg.rotation.y=side*.19*Math.sin(step)*amount;
+     leg.rotation.z=side*.2*Math.max(0,Math.cos(step))*amount;
+   }
+ }
+ return {crab,claws,walk};
 }

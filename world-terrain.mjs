@@ -58,3 +58,14 @@ export function shoreRadiusAt(waterY) {
   }
   return (low + high) / 2;
 }
+
+// The beach meets the first quay plank via a short sloped gangway.
+export const DECK_Y=.255;
+export const RAMP_START=2.28, RAMP_END=2.85;
+export const rampBase=heightAt(RAMP_START,.85)+.025;
+export function supportHeight(kind,x,z){
+  if(kind!=='pier-to-nowhere'||x<RAMP_START-.18||x>5.75||Math.abs(z-.85)>.625)
+    return heightAt(x,z);
+  if(x<RAMP_START)return lerp(heightAt(x,z),rampBase,smooth((x-RAMP_START+.18)/.18));
+  return lerp(rampBase,DECK_Y,clamp((x-RAMP_START)/(RAMP_END-RAMP_START)));
+}
