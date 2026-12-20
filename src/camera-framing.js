@@ -9,3 +9,27 @@ export function cameraShot(sceneId,aspectRatio){
 export function framingEase(dt){
  return 1-Math.exp(-Math.max(0,Math.min(.05,dt))*1.8);
 }
+
+// Frame the action and its destination together. Keep the whole island for
+// establishing shots, a manual reset and the quiet closing beat.
+const shots={
+ fish:[1.4,.49,2.4,10.6], coconut:[-1.25,1.9,-.15,10.8],
+ run:[0,1.05,1.05,10], wave:[2.3,1.2,.7,8.4], alarm:[2.1,1.2,.8,9],
+ build:[1.25,1,.6,8.8], raft:[1.4,1,.9,9], dance:[0,1.05,.2,8.6],
+ sleep:[-.9,.95,-.35,8.6], depart:[1.7,.48,2.7,13.2],
+ 'portable-shade':[0,1.28,.2,8.4],sundial:[.1,1,.35,8.7],
+ 'return-to-sender':[.75,.52,1.85,12.4],'pier-to-nowhere':[3.7,.95,.8,11]
+};
+const ease=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)};
+export function actionShot(id,time,aspect,wide){
+  if(id==='crab-handshake')return cameraShot(id,aspect);
+  if(!shots[id])return wide;
+  const [x,y,z,range]=shots[id];
+  const fraction=ease((time-1)/7)*(1-ease((time-26)/4));
+  const focus=wide.focus.map((v,i)=>v+([x,y,z][i]-v)*fraction);
+  const direction=wide.position.map((v,i)=>v-wide.focus[i]);
+  const distance=Math.hypot(...direction);
+  const close=range*Math.max(1,(id==='pier-to-nowhere'?.82:.61)/aspect);
+  const position=direction.map((v,i)=>focus[i]+v*(1+(close/distance-1)*fraction));
+  return {position,focus};
+}

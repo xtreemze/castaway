@@ -50,10 +50,13 @@ No survival training is required. The castaway has already undertaken enough tra
 | Inspect the island from another angle | Drag to orbit | Drag to orbit |
 | Move closer or farther away | Scroll to zoom | Pinch to zoom |
 | Continue to another vignette | **Next scene** or **→** | **Next scene** |
+| Revisit an episode without changing the saved story | **Scenes** | **Scenes** |
 | Suspend the proceedings | **Pause** or **Space** | **Pause** |
 | Change the time-of-day lighting | **Night** | **Night** |
 | Return the camera to its original position | **Reset view** | **Reset view** |
-| Invite the ocean to make noises | **Enable sound** | **Enable sound** |
+| Invite the ocean to make noises | **Sound** | **Sound** |
+
+Open **Scenes** to browse the island’s 17 episodes. Pick one and press Play. To resume your expedition, open **Scenes** again and choose **Return to the story**. The camera moves closer for the action. Dragging or zooming takes control, and **Reset view** restores the wide shot with automatic framing from the next episode.
 
 **A word about sound:** The island is quiet until you enable audio. Browsers require a visitor's interaction before allowing it. Once invited, procedural ambience and comic effects can accompany the waves and mishaps.
 
@@ -179,7 +182,7 @@ The island controls use Vercel UI SDK's Web Components toolbar (`@ui-sdk/web/too
 
 When supported, the island transfers its canvas to a dedicated Web Worker via `transferControlToOffscreen()`. The worker owns the entire Three.js scene and animation loop; the main thread only forwards pointer/resize/control messages and applies concise story labels and progress updates. Pointer movement is batched and scene-to-DOM messages are deduplicated. The ocean surface is displaced by the vertex shader rather than rewriting 3,721 vertices and recomputing their normals in JavaScript every frame.
 
-Audio is separate from the graphics worker: after an explicit **Enable sound** interaction, an AudioWorklet synthesizes surf noise on the browser's audio rendering thread. Its short comic cue scheduling remains with the AudioContext host. If AudioWorklet is unavailable, a precomputed looping buffer is used. If offscreen WebGL workers are unavailable or cannot initialize, the same runtime runs on the main thread; this avoids excluding older browsers and devices.
+Audio is separate from the graphics worker: after an explicit **Sound** interaction, an AudioWorklet synthesizes surf noise on the browser's audio rendering thread. Its short comic cue scheduling remains with the AudioContext host. If AudioWorklet is unavailable, a precomputed looping buffer is used. If offscreen WebGL workers are unavailable or cannot initialize, the same runtime runs on the main thread; this avoids excluding older browsers and devices.
 
 Workers cannot use the DOM, localStorage, or audio activation APIs. The host is responsible for these browser-owned operations. Because workers share the same CPU/GPU budget as the rest of the page, offloading improves responsiveness but does not guarantee more frames per second. Rendering remains resolution-capped at a device-pixel ratio of 2.
 

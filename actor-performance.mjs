@@ -62,9 +62,23 @@ export function sampleActorPerformance({
     arms[0][0]+=track[2];
     arms[1][0]+=track[3];
     switch(kind){
+      case 'idle':
+        face[1]+=.31*Math.sin(t*.57)*active;
+        face[0]-=.12*window(t,7,9,12,14);
+        break;
+      case 'run': {
+        const lap=window(t,8,10,21,23);
+        body[0]+=.16*lap;
+        elbows[0][0]-=.75*lap;
+        elbows[1][0]-=.75*lap;
+        break;
+      }
       case 'fish':
         root[1]=mixAngle(root[1],-.5,active);
-        arms[1][0]-=.8*active;
+        const bite=window(t,19.5,20,20.2,21.4);
+        arms[1][0]-=.8*active+.55*bite;
+        body[0]-=.34*bite;
+        face[0]+=.31*active;
         face[2]+=.16*payoff;
         break;
       case 'coconut':
@@ -86,13 +100,24 @@ export function sampleActorPerformance({
         if(kind==='build')body[0]+=.32*payoff;
         break;
       case 'dance':
+        body[2]+=.19*Math.sin(t*3.5)*active;
+        face[2]-=.16*Math.sin(t*3.5-.3)*active;
+        elbows[0][2]-=.45*(1+Math.sin(t*7))*active;
+        elbows[1][2]+=.45*(1-Math.sin(t*7))*active;
         arms[0][2]-=2.2*active;
         arms[1][2]+=2.2*active;
         legs[0][0]+=.35*Math.sin(t*7)*active;
         legs[1][0]-=.35*Math.sin(t*7)*active;
         height+=.065*Math.abs(Math.sin(t*7))*active;
         break;
+      case 'depart':
+        face[1]+=.32*window(t,15,17,22,25);
+        elbows[0][0]-=.4*payoff;
+        elbows[1][0]-=.4*payoff;
+        break;
       case 'alarm':
+        height+=.21*window(t,19.3,19.7,19.75,20.18);
+        body[2]+=.12*Math.sin(t*8)*payoff;
         arms[0][2]-=1.7*active;
         arms[1][2]+=1.7*active;
         face[2]+=.16*Math.sin(t*4)*active;
@@ -137,8 +162,8 @@ export function sampleActorPerformance({
   const rightBend=originalId
     ?Math.min(.4,Math.abs(comedyPose(originalId,t).arm)*.24)
     :['fish','coconut','build','raft','wave'].includes(kind)?.27*active:0;
-  elbows[0][0]=-.09*active;
-  elbows[1][0]=-rightBend;
+  elbows[0][0]-=.09*active;
+  elbows[1][0]-=rightBend;
   const impactKind=!originalId&&['coconut','depart','alarm'].includes(kind);
   const impact=impactKind?window(t,19.45,19.9,20.4,21.6)
     :originalId==='crab-handshake'?window(t,19.6,20,20.5,22):0;

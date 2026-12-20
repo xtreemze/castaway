@@ -1,3 +1,4 @@
+import {label,setupControls} from './controls.js';
 import '@ui-sdk/web/toolbar';
 import {loadWorld,normalizeWorld,saveWorld} from './world-state.js';
 // The main thread owns DOM, persistence and user-activated audio.
@@ -7,6 +8,12 @@ const $=id=>document.getElementById(id);
 const uiKeys=new Set(['name','desc','sub','pause','night']);
 const storyPreview=new URLSearchParams(location.search);
 const preview={id:storyPreview.get('storyPreview'),time:storyPreview.get('storyTime')};
+function syncVisibility(){
+  const visible=!document.hidden&&!$('library').open;
+  if(!visible)send({type:'checkpoint'});
+  send({type:'visibility',visible});
+}
+setupControls(preview,syncVisibility);
 // One v2 snapshot is the only write authority; v1 keys remain migration inputs.
 let latestWorld=loadWorld(localStorage);
 if(!preview.id)saveWorld(localStorage,latestWorld);
@@ -58,9 +65,11 @@ async function toggleSound(){
       node.connect(noiseFilter).connect(noiseGain).connect(master);
       await audioContext.resume();cue();
     }
-    $('sound').textContent=audioContext.state==='running'?'Sound on':'Sound off';
+    const enabled=audioContext.state==='running';
+    label('sound',enabled?'Mute':'Sound',enabled?'audible':'sound');
+    $('sound').setAttribute('aria-pressed',String(enabled));
   }catch(error){
-    console.error('Unable to start audio',error);$('sound').textContent='Enable sound';
+    console.error('Unable to start audio',error);label('sound','Retry sound');
   }finally{audioBusy=false}
 }
 $('sound').addEventListener('click',toggleSound);
@@ -79,8 +88,12 @@ function size(){return {
 }}
 function fromScene(message){
   switch(message.type){
-    case 'ui':if(uiKeys.has(message.id))$(message.id).textContent=String(message.value);break;
-    case 'progress':$('bar').style.width=(Math.max(0,Math.min(1,message.ratio))*100)+'%';break;
+    case 'ui':
+      if(message.id==='pause')label('pause',message.value,message.value==='Resume'?'play':'pause');
+      else if(message.id==='night')label('night',message.value,message.value.toLowerCase());
+      else if(uiKeys.has(message.id))$(message.id).textContent=String(message.value);
+      break;
+    case 'progress':$('track').setAttribute('aria-valuenow',Math.round(message.ratio*100));$('bar').style.width=(Math.max(0,Math.min(1,message.ratio))*100)+'%';break;
     case 'persist':
       if(!preview.id && message.world){
         latestWorld=normalizeWorld(message.world);
@@ -145,7 +158,7 @@ function recover(reason){
     runtime=startScene({...sceneArgs(),emit:fromScene});
     document.documentElement.dataset.castawayRenderer='main';
     flush(message=>runtime.handle(message));
-    send({type:'visibility',visible:!document.hidden});
+    syncVisibility();
   }).catch(error=>{
     console.error('Castaway renderer failed',error);
     $('desc').textContent='Unable to display the island on this browser.';
@@ -167,7 +180,7 @@ function start(){
     args.canvas=surface.transferControlToOffscreen();
     instance.postMessage({type:'init',...args},[args.canvas]);
     flush(message=>instance.postMessage(message));
-    send({type:'visibility',visible:!document.hidden});
+    syncVisibility();
   }catch(error){recover(error)}
 }
 $('next').addEventListener('click',()=>send({type:'next'}));
@@ -175,15 +188,12 @@ $('pause').addEventListener('click',()=>send({type:'pause'}));
 $('reset').addEventListener('click',()=>send({type:'reset'}));
 $('night').addEventListener('click',()=>send({type:'night'}));
 addEventListener('keydown',event=>{
-  if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target?.closest?.('button, input, textarea, select, [contenteditable], ui-toolbar'))return;
+  if($('library').open||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target?.closest?.('button, input, textarea, select, [contenteditable], ui-toolbar'))return;
   if(event.code==='Space'&&!event.repeat){event.preventDefault();send({type:'pause'})}
   else if(event.code==='ArrowRight'&&!event.repeat)send({type:'next'});
 });
 addEventListener('resize',()=>send({type:'resize',...size()}));
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)send({type:'checkpoint'});
-  send({type:'visibility',visible:!document.hidden});
-});
+document.addEventListener('visibilitychange',syncVisibility);
 motionQuery.addEventListener('change',()=>send({type:'motion-preference',reducedMotion:motionQuery.matches}));
 start();
 // Restricted to storyboard URLs: QA controls the worker clock without changing story state.

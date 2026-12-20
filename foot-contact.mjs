@@ -1,5 +1,5 @@
 import {positionAt,travelDistanceAt,gaitPhaseAt} from './scene-choreography.mjs';
-import {heightAt} from './world-terrain.mjs';
+import {supportHeight} from './world-terrain.mjs';
 
 // Time-addressable, distance-driven foot plants. A foot's stance anchor is
 // the world-space stage at the beginning of its stride; no sliding with the hip.
@@ -13,6 +13,8 @@ const RETURN={start:25,end:30,stance:.58,lift:.105};
 // Departure includes two more authored routes before the normal return.
 const LAUNCH={start:14,end:22,stance:.58,lift:.105};
 const DEPART_RETURN={start:24,end:30,stop:29,stance:.58,lift:.105};
+const PIER={...WALK,end:13,stop:13};
+const PIER_RETURN={...RETURN,start:26};
 const NO_TRAVEL=new Set(['idle','dance','portable-shade','crab-handshake','sundial','return-to-sender']);
 const ANKLE_HEIGHT=.09;
 const HALF_STANCE=.18;
@@ -39,7 +41,7 @@ function anchor(kind,distance,side,range){
   const rightX=length>1e-7?dz/length:1;
   const rightZ=length>1e-7?-dx/length:0;
   const px=x+side*HALF_STANCE*rightX,pz=z+side*HALF_STANCE*rightZ;
-  return [px,heightAt(px,pz)+ANKLE_HEIGHT,pz];
+  return [px,supportHeight(kind,px,pz)+ANKLE_HEIGHT,pz];
 }
 function plant(kind,t,side,range){
   // One stride advances the alternating support foot by an authored distance.
@@ -53,13 +55,14 @@ function plant(kind,t,side,range){
   const fraction=smooth((phase-range.stance)/(1-range.stance));
   const x=mix(from[0],to[0],fraction),z=mix(from[2],to[2],fraction);
   return {
-    position:[x,heightAt(x,z)+ANKLE_HEIGHT+range.lift*Math.sin(Math.PI*fraction),z],
+    position:[x,supportHeight(kind,x,z)+ANKLE_HEIGHT+range.lift*Math.sin(Math.PI*fraction),z],
     planted:false,
   };
 }
 export function travelWindow(kind,time){
   const t=Number.isFinite(time)?clamp(time,0,30):0;
-  const range=kind==='run'?(t>=RUN.start&&t<=RUN.end?RUN:null):
+  const range=kind==='pier-to-nowhere'?(t>=26?PIER_RETURN:t<=13?PIER:null):
+    kind==='run'?(t>=RUN.start&&t<=RUN.end?RUN:null):
     NO_TRAVEL.has(kind)?null:
     kind==='depart'&&t>=DEPART_RETURN.start?DEPART_RETURN:
     kind==='depart'&&t>=LAUNCH.start&&t<=LAUNCH.end?LAUNCH:

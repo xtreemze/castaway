@@ -1,5 +1,5 @@
-import {SEA_SIZE,SEA_CELLS} from './surface-contact.mjs';
-import { ISLAND, heightAt, heightForRadius, shoreRadiusAt } from './world-terrain.mjs';
+import {SEA_SIZE,SEA_CELLS,seaSurface} from './surface-contact.mjs';
+import { ISLAND, DECK_Y, RAMP_START, RAMP_END, rampBase, heightAt, heightForRadius, shoreRadiusAt } from './world-terrain.mjs';
 import {palmFrondGeometry} from './palm-frond.mjs';
 
 // Mesh construction is separate from the pure world-space queries and story state.
@@ -84,6 +84,12 @@ export function createWorld({ T, scene, obj, ball, rod, m, sand, wood, bark, lea
       i * .48 - .4, -.06, 0, dock);
     plank.name = 'quay-plank-' + i;
   }
+  const run=RAMP_END-RAMP_START,rise=DECK_Y-rampBase;
+  const ramp=obj(new T.BoxGeometry(Math.hypot(run,rise),.07,1.25),wood,
+    (RAMP_START+RAMP_END)/2-3.5,(DECK_Y+rampBase)/2-.24,0,dock);
+  ramp.name='gangway';
+  ramp.rotation.z=Math.atan2(rise,run);
+  ramp.translateY(-.035);
   for (const x of [-.4, 2]) for (const z of [-.45, .45])
     rod([x, -1.24, z], [x, 0, z], .10, wood, dock);
 
@@ -109,6 +115,7 @@ export function createWorld({ T, scene, obj, ball, rod, m, sand, wood, bark, lea
     const frond = new T.Group();
     frond.rotation.y = i * Math.PI * 2 / 9;
     frond.rotation.z = i%3===0?.12:i%3===1?-.10:.02;
+    frond.userData.restTilt=frond.rotation.z;
     frond.userData.azimuth = frond.rotation.y;
     crown.add(frond);
     fronds.push(frond);
@@ -140,12 +147,16 @@ export function updateShorelineFoam(foam, waterY, timeSeconds) {
     const band = strip.userData.band;
     for (let i = 0; i <= segments; i++) {
       const angle = i * Math.PI * 2 / segments;
+      const dx=Math.cos(angle)*ISLAND.radiusX,dz=Math.sin(angle)*ISLAND.radiusZ;
+      // Refine the tide intersection for the actual displaced wave crest.
+      const surface=seaSurface(dx*radius,dz*radius,timeSeconds,waterY);
+      const localRadius=shoreRadiusAt(surface);
       const wave = .004 * Math.sin(angle * 9 + timeSeconds * .7 + band);
       for (let side = 0; side < 2; side++) {
-        const r = radius + band * .013 + (side ? .017 : -.017) + wave;
+        const r = localRadius + band * .013 + (side ? .017 : -.017) + wave;
         const idx = (i * 2 + side) * 3;
         attr.array[idx] = Math.cos(angle) * ISLAND.radiusX * r;
-        attr.array[idx + 1] = waterY + .034 + .004 * Math.sin(timeSeconds + angle * 7);
+        attr.array[idx + 1] = seaSurface(dx*r,dz*r,timeSeconds,waterY) + .018 + .004 * Math.sin(timeSeconds + angle * 7);
         attr.array[idx + 2] = Math.sin(angle) * ISLAND.radiusZ * r;
       }
     }

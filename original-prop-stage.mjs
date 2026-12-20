@@ -1,10 +1,10 @@
 import {bottleRoute} from './surface-contact.mjs';
 import {EVENTS} from './story-catalog.mjs';
-import {heightAt} from './world-terrain.mjs';
+import {heightAt,DECK_Y} from './world-terrain.mjs';
 
 // The deck top matches world-geometry.mjs: group Y + plank Y + half height.
-export const QUAY_DECK_Y=.24-.06+.15/2;
-export const SUNDIAL_CENTER=Object.freeze([.25,.4]);
+export const QUAY_DECK_Y=DECK_Y;
+export const SUNDIAL_CENTER=Object.freeze([-.72,.87]);
 export const BOTTLE_REST=Object.freeze([.2,1.4]);
 
 // Each story prop resolves to one renderer mesh or a named environment fixture.
