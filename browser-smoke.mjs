@@ -229,6 +229,12 @@ assert.equal(await mobile.evaluate(()=>localStorage.getItem('castaway-world-v2')
 await mobile.locator('#browse').tap();
 await mobile.keyboard.press('Escape');
 assert.equal(await mobile.locator('#library').isVisible(),false);
+await mobile.locator('#browse').tap();
+await mobile.locator('#watch').tap();
+await mobile.waitForFunction(()=>document.querySelector('#ui').inert&&document.querySelector('#pause').textContent==='Pause');
+await mobile.locator('canvas').tap();
+assert.equal(await mobile.locator('#ui').evaluate(el=>el.inert),false);
+assert.equal(await mobile.evaluate(()=>localStorage.getItem('castaway-world-v2')),savedBeforePreview);
 await mobile.close();
 await page.goto('http://127.0.0.1:4173/?storyPreview=crab-handshake&storyTime=0',{waitUntil:'load'});
 await page.waitForSelector('canvas');

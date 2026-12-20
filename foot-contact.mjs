@@ -15,7 +15,8 @@ const LAUNCH={start:14,end:22,stance:.58,lift:.105};
 const DEPART_RETURN={start:24,end:30,stop:29,stance:.58,lift:.105};
 const PIER={...WALK,end:13,stop:13};
 const PIER_RETURN={...RETURN,start:26};
-const NO_TRAVEL=new Set(['idle','dance','portable-shade','crab-handshake','sundial','return-to-sender']);
+const CHASE={...WALK,start:20,end:25.5,stop:25.5};
+const NO_TRAVEL=new Set(['idle','dance','crab-handshake','sundial','return-to-sender']);
 const ANKLE_HEIGHT=.09;
 const HALF_STANCE=.18;
 
@@ -61,7 +62,8 @@ function plant(kind,t,side,range){
 }
 export function travelWindow(kind,time){
   const t=Number.isFinite(time)?clamp(time,0,30):0;
-  const range=kind==='pier-to-nowhere'?(t>=26?PIER_RETURN:t<=13?PIER:null):
+  const range=kind==='portable-shade'?CHASE:
+    kind==='pier-to-nowhere'?(t>=26?PIER_RETURN:t<=13?PIER:null):
     kind==='run'?(t>=RUN.start&&t<=RUN.end?RUN:null):
     NO_TRAVEL.has(kind)?null:
     kind==='depart'&&t>=DEPART_RETURN.start?DEPART_RETURN:

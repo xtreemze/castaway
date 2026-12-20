@@ -1,3 +1,5 @@
+import {createExtras} from './island-extras.js';
+import {caption,beat as envelope} from './island-business.js';
 import {stories,legacyIndex} from './episodes.js';
 import {fishingFloat,launch,newFootfalls,seaSurface} from '../surface-contact.mjs';
 
@@ -103,7 +105,7 @@ const m=c=>new T.MeshStandardMaterial({color:c,roughness:1,flatShading:true}),sa
 function obj(g,mt,x=0,y=0,z=0,p=scene){const o=new T.Mesh(g,mt);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
 function ball(r,mt,x,y,z,p=scene){return obj(new T.IcosahedronGeometry(r,1),mt,x,y,z,p)}
 function rod(a,b,r,mt,p=scene){const d=new T.Vector3(...b).sub(new T.Vector3(...a)),o=obj(new T.CylinderGeometry(r*.9,r,d.length(),7),mt,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,p);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o}
-const {seaMat,sea,foam,crown,fronds}=createWorld({T,scene,obj,ball,rod,m,sand,wood,bark,leaf,leaf2});const waveUniform={value:0};
+const {seaMat,sea,foam,crown,fronds,dock}=createWorld({T,scene,obj,ball,rod,m,sand,wood,bark,leaf,leaf2});const waveUniform={value:0};
 seaMat.onBeforeCompile=(shader)=>{
   shader.uniforms.castawayWaveTime=waveUniform;
   shader.vertexShader=shader.vertexShader
@@ -137,12 +139,13 @@ const tip=new T.Vector3();
 const float=ball(.09,white,1.7,-.45,1.1,prop);
 ball(.073,m('#df5034'),0,.052,0,float);
 const splash=new T.Group();scene.add(splash);splash.visible=false;for(let i=0;i<7;i++){const drop=ball(.045,m('#b9ecf5'),0,0,0,splash);drop.userData.angle=i*Math.PI*2/7}
-const carriedLog=obj(new T.CylinderGeometry(.11,.11,.85,7),bark,0,0,0);carriedLog.rotation.z=Math.PI/2;carriedLog.visible=false;const raft=new T.Group();raft.position.set(1.6,.05,1.1);scene.add(raft);for(let i=0;i<4;i++){const log=obj(new T.CylinderGeometry(.16,.16,1.7,7),bark,i*.33-.5,0,0,raft);log.rotation.x=Math.PI/2;
+const carriedLog=obj(new T.CylinderGeometry(.11,.11,1.14,7),bark,0,0,0);carriedLog.rotation.z=Math.PI/2;carriedLog.visible=false;const raft=new T.Group();raft.position.set(1.6,.05,1.1);scene.add(raft);for(let i=0;i<4;i++){const log=obj(new T.CylinderGeometry(.16,.16,1.7,7),bark,i*.33-.5,0,0,raft);log.rotation.x=Math.PI/2;
   for(const end of [-1,1]){
     obj(new T.CylinderGeometry(.125,.125,.012,7),wood,0,.851*end,0,log);
     obj(new T.CylinderGeometry(.17,.17,.055,8),shirt,0,.56*end,0,log);
   }
 }
+const paintExtras=createExtras({T,scene,obj,ball,rod,m,white,head,ankles,raft,carriedLog});
 // The world snapshot owns both narrative families; meshes only project its state.
 let world=normalizeWorld(initialWorldState);
 let narrative=world.narrative,storyState=world.original;
@@ -178,10 +181,14 @@ obj(new T.CylinderGeometry(.06,.06,.025,9),glass,0,.1725,0,bottle);
 
 const supplementalProps=createSupplementaryOriginalMeshes({T,obj,m,white,wood,bark,leaf,comedyProps});
 const originalMeshes={shade,stick,bottle,...supplementalProps};
+const finalPlank=dock.getObjectByName('quay-plank-5');
 let fixtureWorld,fixtureEvent,fixtureStage,inventory;
 function paintOriginalEvent(time){
   // Active vignettes own their props; every other earned fixture remains in the world.
   comedyProps.visible=true;
+  const plankLift=originalEvent?.id==='pier-to-nowhere'?1-smooth((time-8)/1.2):0;
+  finalPlank.position.y=-.06+.23*plankLift;
+  finalPlank.rotation.z=.51*plankLift;
   if(!originalEvent){
     stick.scale.y=1;
     for(const mesh of Object.values(originalMeshes))mesh.visible=false;
@@ -208,7 +215,15 @@ function paintOriginalEvent(time){
     if(shade.visible){
       const onHat=smooth((time-9)/3);
       shade.position.lerp(hat.localToWorld(hatSocket.set(.04,.31,0)),onHat*(1-smooth((time-19)/3)));
-      shade.scale.setScalar(smooth((time-7)/.5));
+      // The gust steals the canopy. It spirals down beside the seated inventor.
+      const chase=envelope(time,19.5,21,24,25.5);
+      shade.position.lerp(actor.localToWorld(hatSocket.set(.09,2.1,-.72)),chase);
+      const settle=smooth((time-24.5)/2);
+      shade.position.lerp(hatSocket.set(-1.15,heightAt(-1.15,.22)+.058,.22),settle);
+      shade.rotation.z*=1-settle;
+      shade.rotation.x*=1-settle;
+      shade.rotation.y+=settle*Math.PI;
+      shade.scale.setScalar(smooth((time-7)/.5)*(1-smooth((time-29)/1)));
     }
   }
   pebbleMeshes.forEach((item,i)=>{
@@ -281,7 +296,8 @@ function paintPersistentFixtures(){
   const count=inventory.coconuts+(kind==='coconut'&&seconds>=25?1:0);
   storedCoconuts.forEach((mesh,i)=>mesh.visible=i<count);
   const activeRaft=kind==='raft'||kind==='depart';
-  const logs=previewOnly&&kind==='depart'?4:activeRaft?Math.max(1,inventory.raftLogs):inventory.raftLogs;
+  const logs=previewOnly&&kind==='depart'?4:
+    previewOnly&&kind==='raft'?3:activeRaft?Math.max(1,inventory.raftLogs):inventory.raftLogs;
   raft.visible=logs>0;raft.children.forEach((mesh,i)=>mesh.visible=i<logs);
   if(!activeRaft){raft.position.set(1.6,heightAt(1.6,1.1)+.16,1.1);raft.scale.setScalar(1);raft.rotation.set(0,0,0)}
 }
@@ -295,7 +311,7 @@ function startOriginalEvent(){
   checkpoint();
   ui('name','Day '+narrative.day+' · '+selected.title);
   ui('desc',selected.phases[0]);
-  ui('sub',selected.accessibilitySummary);
+
   return true;
 }
 function finishOriginalEvent(){
@@ -327,7 +343,7 @@ function playConsequences(k,t,worldClock){
   carriedLog.visible=(k==='build'||k==='raft')&&carrying.mode==='carried';
   if(carriedLog.visible){
     hands[1].getWorldPosition(carriedLog.position);
-    carriedLog.rotation.set(0,.35*Math.sin(t*2),Math.PI/2+.1*Math.sin(t*3));
+    carriedLog.rotation.set(0,.46+.09*Math.sin(t*2),Math.PI/2+.045*Math.sin(t*3));
     carriedLog.scale.setScalar(smooth((t-12)/.5)*(1-smooth((t-19.5)/.5)));
   }
   const recover=smooth((t-23)/2);
@@ -389,10 +405,10 @@ function event(n,resuming=false){
     world.current={family:'legacy',id:String(index),elapsed:0};
     checkpoint();
   }
-  const [name,desc,kind,sub]=stories[index];
+  const [name,desc,kind]=stories[index];
   storedCoconuts.forEach((o,i)=>o.visible=i<Math.min(8,narrative.coconuts));
   ui('name','Day '+narrative.day+' · '+name);
-  ui('desc',desc);ui('sub',sub);
+  ui('desc',desc);
   coconut.visible=kind==='coconut';pole.visible=float.visible=kind==='fish';
   raft.visible=raftVisibility(narrative.raftProgress,kind);cue(460+index*25);
 }
@@ -403,7 +419,7 @@ if(resumedOriginal){
   event(0,true);
   originalEvent=resumedOriginal;seconds=restored.elapsed;
   ui('name','Day '+narrative.day+' · '+originalEvent.title);
-  ui('desc',originalEvent.phases[beatForTime(seconds)]);ui('sub',originalEvent.accessibilitySummary);
+  ui('desc',originalEvent.phases[beatForTime(seconds)]);
 }else if(resumedLegacy){
   event(Number(restored.id),true);seconds=restored.elapsed;
 }else event(0);
@@ -419,7 +435,7 @@ if(previewScene||previewIndex>=0){
   paused=true;
   snapShot(activeCameraShot());
   ui('pause','Resume');ui('name','Preview · '+(previewScene?.title??stories[index][0]));
-  ui('sub',previewScene?.accessibilitySummary??stories[index][3]);
+
 }
 function next(){
   previewOnly=false;
@@ -502,7 +518,7 @@ function frame(timestamp=performance.now()){
   const t=previewOnly?seconds:total;
   const beat=beats.findIndex(b=>seconds>=b.start&&seconds<b.end);
   const pose=sampleActorPerformance({
-    kind:k,originalId:originalEvent?.id??null,
+    kind:k,episode:index,originalId:originalEvent?.id??null,
     time:seconds,worldTime:seconds,reducedMotion,
   });
   const stage=pose.station;
@@ -512,6 +528,10 @@ function frame(timestamp=performance.now()){
   sea.position.y=tideY;
   waveUniform.value=t;
   updateShorelineFoam(foam,tideY,t);
+  // The shadow of the canopy crosses the sundial after his last calibration.
+  const eclipse=originalEvent?.id==='sundial'?envelope(seconds,17.8,20.2,27.5,30):
+    originalEvent?.id==='portable-shade'?envelope(seconds,22,25.5,28,30):0;
+  sun.position.set(-7+5.25*eclipse,12,9-12.5*eclipse);
   const breeze=reducedMotion?.22:1;
   crown.rotation.z=.04*Math.sin(t)*breeze;
   for(const frond of fronds){
@@ -590,7 +610,9 @@ function frame(timestamp=performance.now()){
     float.visible=false;
     coconut.visible=false;
     paintOriginalEvent(seconds);
-    ui('desc',originalEvent.phases[beatForTime(seconds)]);
+    const phase=originalEvent.id==='pier-to-nowhere'&&seconds>=25.9?5:
+      ['portable-shade','sundial'].includes(originalEvent.id)&&seconds>=26.4?5:beatForTime(seconds);
+    ui('desc',originalEvent.phases[phase]);
   }else{
     paintOriginalEvent(seconds);
 
@@ -602,10 +624,13 @@ function frame(timestamp=performance.now()){
   }
   cord.visible=pole.visible;
   paintPersistentFixtures();
+  const episode=originalEvent?-1:index;
+  paintExtras(episode,seconds,t,reducedMotion);
+  ui('sub',caption(index,originalEvent?.id,seconds));
   if(!paused&&t-lastAmbienceSent>=.1){
     lastAmbienceSent=t;
     emit({type:'ambience',time:t,dark});
-    if(!dark&&t-bird>9){bird=t;cue(1200);}
+    if(!dark&&t-bird>9&&!originalEvent&&seconds<17){bird=t;cue(1200);}
   }
   const progress=seconds/duration;
   // Progress follows episode time, including paused storyboard seeks and transitions.

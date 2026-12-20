@@ -24,7 +24,7 @@
     <p id="desc">The tide comes and goes.</p>
   </section>
   <footer>
-    <div id="sub">There is always tomorrow.</div>
+    <div id="sub" aria-live="polite"></div>
     <ui-toolbar aria-label="Island controls">
       <ui-toolbar-button><button id="sound" aria-pressed="false">Sound</button></ui-toolbar-button>
       <ui-toolbar-button><button id="next" aria-keyshortcuts="ArrowRight">Next scene</button></ui-toolbar-button>
@@ -42,6 +42,8 @@
   <h2 id="library-title">Island scenes</h2>
   <p>Preview any scene from the start. Your progress stays saved.</p>
   <a id="live" href="./">Return to the story</a>
+  <button id="watch" aria-describedby="watch-hint">Just watch</button>
+  <small id="watch-hint">Hide captions and controls. Tap the island or press Esc to bring them back.</small>
   <div id="episodes"></div>
   <p>Drag to orbit and pinch or scroll to zoom. Space pauses playback. The right arrow skips a scene.</p>
   <a href="./manual.html">Read the field guide</a>
