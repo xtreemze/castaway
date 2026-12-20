@@ -177,7 +177,7 @@ function paintOriginalEvent(time){
     crab.rotation.y=.5*b.contact;
     crabClaws[0].rotation.z=.12*Math.sin(time*7)*b.crabScale;
     crabClaws[1].rotation.z=-.18*b.contact+.10*Math.sin(time*7)*b.crabScale;
-    glove.rotation.z=b.gloveAngle;
+    glove.rotation.set(0,0,b.gloveAngle);
   }else{crab.scale.setScalar(1);crab.rotation.y=0;crabClaws.forEach(claw=>claw.rotation.z=0)}
   // Absolute assignment: never accumulate crown tilt when paused or seeking.
   if(id==='sundial')crown.rotation.z=.05*Math.sin(total)+(beat>=3?.22*impact:0);
@@ -491,6 +491,7 @@ function frame(timestamp=performance.now()){
   }
   if(originalEvent){
     carriedLog.visible=false;
+    splash.visible=false;
     pole.visible=false;
     float.visible=false;
     coconut.visible=false;

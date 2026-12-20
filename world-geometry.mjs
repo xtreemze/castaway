@@ -1,4 +1,5 @@
 import { ISLAND, heightAt, heightForRadius, shoreRadiusAt } from './world-terrain.mjs';
+import {palmFrondGeometry} from './palm-frond.mjs';
 
 // Mesh construction is separate from the pure world-space queries and story state.
 function islandSurface(T, segments = 72, rings = 30) {
@@ -100,20 +101,17 @@ export function createWorld({ T, scene, obj, ball, rod, m, sand, wood, bark, lea
   crown.position.set(.7, 4.8, 0);
   palm.add(crown);
   const fronds = [];
+  const frondGeometry=palmFrondGeometry(T);
+  const frondMaterials=[leaf.clone(),leaf2.clone()];
+  frondMaterials.forEach(material=>material.side=T.DoubleSide);
   for (let i = 0; i < 9; i++) {
     const frond = new T.Group();
     frond.rotation.y = i * Math.PI * 2 / 9;
+    frond.rotation.z = i%3===0?.12:i%3===1?-.10:.02;
     frond.userData.azimuth = frond.rotation.y;
     crown.add(frond);
     fronds.push(frond);
-    for (let j = 0; j < 7; j++) {
-      const t = (j + .5) / 7;
-      const blade = obj(new T.ConeGeometry(.44 * (1 - t * .65), .92, 3),
-        i % 2 ? leaf : leaf2, t * 3.35,
-        Math.sin(t * Math.PI) * .6 - t * t * 1.25, 0, frond);
-      blade.rotation.z = Math.PI / 2 + t * .26;
-      blade.rotation.y = j % 2 ? .12 : -.12;
-    }
+    obj(frondGeometry,frondMaterials[i%2],0,0,0,frond);
   }
   for (let i = 0; i < 3; i++)
     ball(.24, wood, .55 + Math.cos(i * 2) * .2, -.38, Math.sin(i * 2) * .2, crown);

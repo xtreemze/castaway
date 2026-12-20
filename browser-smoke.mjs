@@ -47,6 +47,10 @@ for(const mode of ['worker','main']){
  });
  const url='http://127.0.0.1:4173/?inspectScene=1'+(mode==='main'?'&renderThread=main':'');
  const inspect=()=>qa.evaluate(()=>window.__castawayInspectScene());
+ const inspectUntil=async(predicate,label)=>{
+  for(let i=0;i<40;i++){const state=await inspect();if(predicate(state))return state;await qa.waitForTimeout(50)}
+  throw new Error(mode+' did not reach '+label);
+ };
  const ready=async()=>{
   await qa.waitForFunction(()=>document.documentElement.dataset.castawayFrame==='ready',null,{timeout:20000});
   assert.equal(await qa.evaluate(()=>document.documentElement.dataset.castawayRenderer),mode);
@@ -55,19 +59,19 @@ for(const mode of ['worker','main']){
  const expected={stick:true,pebbles:8,sign:true,bottle:true,cork:true,crab:true,glove:true,raftLogs:2,coconuts:3};
  assert.deepEqual((await inspect()).fixtures,expected,mode+' committed fixtures on the neutral stage');
  await qa.locator('#pause').click();await qa.locator('#reset').click();
- const landscape=(await inspect()).camera;
+ const landscape=(await inspectUntil(state=>!state.camera.automaticFraming,'reset view')).camera;
  const fitted=camera=>assert.ok(camera.maxX<.92&&camera.maxY<.75,mode+' stage clipped: '+JSON.stringify(camera));
  fitted(landscape);
  await qa.setViewportSize({width:390,height:844});
- const portrait=(await inspect()).camera;fitted(portrait);
+ const portrait=(await inspectUntil(state=>Math.abs(state.camera.aspect-390/844)<.001,'portrait aspect')).camera;fitted(portrait);
  assert.ok(portrait.radius>landscape.radius*1.3,mode+' portrait fit must pull back');
  await qa.screenshot({path:'screenshots/committed-portrait-'+mode+'.png'});
  await qa.mouse.move(195,422);await qa.mouse.wheel(0,200);
- const zoomed=(await inspect()).camera;
+ const zoomed=(await inspectUntil(state=>state.camera.radius>portrait.radius,'portrait zoom-out')).camera;
  assert.ok(zoomed.radius>portrait.radius,mode+' portrait zoom-out must not snap inward');
  await qa.locator('#reset').click();
  await qa.setViewportSize({width:1280,height:720});
- const roundtrip=(await inspect()).camera;fitted(roundtrip);
+ const roundtrip=(await inspectUntil(state=>Math.abs(state.camera.aspect-1280/720)<.001&&Math.abs(state.camera.radius-landscape.radius)<.1,'landscape fit')).camera;fitted(roundtrip);
  assert.ok(Math.abs(roundtrip.radius-landscape.radius)<.1,mode+' aspect roundtrip drifted');
  await qa.screenshot({path:'screenshots/committed-landscape-'+mode+'.png'});
  await qa.setViewportSize({width:844,height:390});
@@ -80,7 +84,7 @@ for(const mode of ['worker','main']){
  await qa.goto(url+'&storyPreview=sundial&storyTime=0');await ready();
  assert.deepEqual((await inspect()).fixtures,{...expected,stick:false,pebbles:0});
  await qa.evaluate(()=>window.__castawayPreviewSeek(15));
- const staged=await inspect();assert.deepEqual(staged.fixtures,expected);
+ const staged=await inspectUntil(state=>Math.abs(state.seconds-15)<.01,'paused seek');assert.deepEqual(staged.fixtures,expected);
  const progress=await qa.locator('#bar').evaluate(el=>parseFloat(el.style.width));
  assert.ok(Math.abs(progress-50)<.2,mode+' paused preview progress did not update: '+progress);
  await qa.goto(url+'&storyPreview=return-to-sender&storyTime=0');await ready();

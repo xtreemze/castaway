@@ -49,7 +49,7 @@ export function persistentOriginalStage(world,activeOriginalId=null) {
   sign:pose(sign,signEnd.position,signEnd.rotation),
   bottle:pose(bottle,messageEnd.bottle.position,messageEnd.bottle.rotation),
   cork:pose(bottle,messageEnd.cork.position,messageEnd.cork.rotation),
-  crab:pose(crab,ground(2.85,.7,.05)),
+  crab:pose(crab,ground(2.6,-.35,.05)),
   // The renderer attaches the existing glove to the existing right claw socket.
   crabGlove:p.crabGlove&&crab,
   activeCrabGlove:p.crabGlove&&activeOriginalId==='return-to-sender',
