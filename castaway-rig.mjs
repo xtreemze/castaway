@@ -111,12 +111,10 @@ export function createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts
       const shin=ankleInLeg.sub(knee.position).normalize();
       knee.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,shin),weight);
       knee.updateWorldMatrix(true,true);
-      // Foot tops stay roughly horizontal during stance, regardless of knee flexion.
-      if(foot.planted) {
-        const counter=ankle.parent.getWorldQuaternion(new T.Quaternion()).invert()
-          .multiply(actor.getWorldQuaternion(new T.Quaternion()));
-        ankle.quaternion.slerp(counter,weight);
-      }
+      // Keep the sole level through lift-off and landing too.
+      const counter=ankle.parent.getWorldQuaternion(new T.Quaternion()).invert()
+        .multiply(actor.getWorldQuaternion(new T.Quaternion()));
+      ankle.quaternion.slerp(counter,weight);
       out.push(solution.world);
     }
     return out;

@@ -264,7 +264,7 @@ function cue(freq=440){emit({type:'cue',freq})}
 function foley(kind,beat){const tones={coconut:[230,170],fish:[540,350],wave:[670,280],build:[220,310],raft:[260,210],depart:[420,115],alarm:[850,570]};const f=tones[kind]||[360,220];if(beat===2)cue(f[0]);if(beat===3){cue(f[1]);if(kind==='depart'||kind==='coconut')cue(f[1]*.73)}}
 // Prop transforms are projections of scene time. This function never edits bones.
 function playConsequences(k,t){
-  const carrying=propPose(k,t,actor.position.x,actor.position.z);
+  const carrying=propPose(k,t,actor.position.x,actor.position.z,actor.position.y);
   carriedLog.visible=(k==='build'||k==='raft')&&carrying.mode==='carried';
   if(carriedLog.visible){
     const hold=handContact(k,t,actor.position.toArray());
@@ -281,13 +281,9 @@ function playConsequences(k,t){
     }
   }
   if(k==='coconut'){
-    const state=propPose(k,t,actor.position.x,actor.position.z);
-    coconut.visible=state.mode!=='stored';
-    if(state.mode==='carried'){
-      const hold=handContact(k,t,actor.position.toArray());
-      coconut.position.set(...hold.position);
-    }else coconut.position.set(state.x,state.y,state.z);
-    coconut.rotation.z=state.mode==='bounce'?(t-19)*5:0;
+    coconut.visible=carrying.mode!=='stored';
+    coconut.position.set(carrying.x,carrying.y,carrying.z);
+    coconut.rotation.z=carrying.mode==='bounce'?(t-19)*5:0;
   }
   if(k==='raft'||k==='depart'){
     raft.scale.setScalar(1);

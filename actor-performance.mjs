@@ -72,7 +72,10 @@ export function sampleActorPerformance({
         face[2]+=.28*window(t,19,19.5,23.5,25);
         break;
       case 'wave':
-        arms[1][2]-=2.2*active+.18*Math.sin(t*5)*active;
+        // Raise out to the right, with a separate forearm wave.
+        arms[1][0]*=1-active;
+        arms[1][2]+=(2.18+.21*Math.sin(t*5))*active;
+        elbows[1][2]=(.42+.33*Math.sin(t*5-.55))*active;
         face[2]+=.14*active;
         break;
       case 'build':
@@ -88,10 +91,6 @@ export function sampleActorPerformance({
         legs[0][0]+=.35*Math.sin(t*7)*active;
         legs[1][0]-=.35*Math.sin(t*7)*active;
         height+=.065*Math.abs(Math.sin(t*7))*active;
-        break;
-      case 'sleep':
-        root[2]-=1.38*window(t,0,6,25,30);
-        height+=.11*window(t,0,6,25,30);
         break;
       case 'alarm':
         arms[0][2]-=1.7*active;
@@ -130,8 +129,8 @@ export function sampleActorPerformance({
   body[0]+=motion.lean;
   face[0]+=motion.lookUp;
   height+=motion.lift;
-  if(motion.heading!==null && kind!=='sleep'){
-    root[1]=mixAngle(root[1],motion.heading,motion.weight);
+  if(motion.heading!==null){
+    root[1]=mixAngle(root[1],motion.heading,motion.turn);
   }
   // Elbows have their own hinge keys; the IK layer may override them when
   // a hand is holding a prop, but free-arm silhouettes no longer look rigid.
@@ -157,6 +156,18 @@ export function sampleActorPerformance({
     height*=expressiveScale;
     root[0]*=expressiveScale;
     root[2]*=expressiveScale;
+  }
+  // Preserve the support pose even when secondary motion is reduced.
+  if(!originalId&&kind==='sleep'){
+    // Walk there first. Rest on the side with the lower arm forward.
+    const rest=window(t,9,12,22,25);
+    root[2]=-Math.PI/2*rest;
+    height+=.49*rest;
+    arms[1][0]-=1.32*rest;
+    arms[1][2]-=.25*rest;
+    elbows[1][2]-=.5*rest;
+    arms[0][0]-=.6*rest;
+    face[2]+=.08*rest;
   }
   const grip=gripAt(originalId?'idle':kind,t);
   return {
