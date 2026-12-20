@@ -52,3 +52,24 @@ test('jogging route has no teleport at entrance and exit',()=>{
       'run route jumped at '+edge);
   }
 });
+test('departure retains planted support through launch and failed-launch return',()=>{
+  for(const time of [15,17,19,21,24.8,25,26,28]){
+    const goals=sampleFootContacts('depart',time);
+    assert.ok(goals.weight>.8,'missing support @ '+time);
+    assert.ok(goals.left&&goals.right);
+    assert.ok(goals.left.planted||goals.right.planted,'no stance foot @ '+time);
+  }
+  for(const edge of [14,22,24,30]){
+    assert.equal(sampleFootContacts('depart',edge).weight,0,'must blend at '+edge);
+  }
+  for(const [start,end] of [[15,21],[25,29]]){
+    for(let t=start;t<end;t+=.023){
+      const a=sampleFootContacts('depart',t),b=sampleFootContacts('depart',t+.0001);
+      if(a.weight<.95||b.weight<.95)continue;
+      for(const side of ['left','right']){
+        assert.ok(dist(a[side].position,b[side].position)<.008,'jump @ '+t);
+        if(a[side].planted&&b[side].planted)assert.ok(dist(a[side].position,b[side].position)<1e-10,'slide @ '+t);
+      }
+    }
+  }
+});

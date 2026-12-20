@@ -2,12 +2,13 @@
 import * as T from 'three';import{createCrab}from'./crab-geometry.js';import{cameraShot,framingEase,WIDE_SHOT}from'./camera-framing.js';import{EVENTS}from'../story-catalog.mjs';import{crabBlocking,crabReachGoal}from'../crab-choreography.mjs';import{comedySound}from'../comedy-acting.mjs';import{chooseStoryEvent,beatForTime}from'../story-director.mjs';import{sampleActorPerformance}from'../actor-performance.mjs';import{positionAt,raftVisibility,plankCount}from'../scene-choreography.mjs';import{propPose}from'../prop-choreography.mjs';import{handContact}from'../hand-rig.mjs';import{groundContact}from'../ground-contact.mjs';
 import { chooseNextScene } from './narrative.js';
 import {normalizeWorld,interruptEpisode} from './world-state.js';
+import {persistentOriginalStage,persistentProps} from './world-props.js';
 import {completeLegacyScene,completeOriginalScene} from './episode-outcomes.js';
 import { createFrameScheduler } from './frame-scheduler.js';
 import { shouldFollowStoryCamera } from './motion-policy.js';
 import {createWorld,updateShorelineFoam} from '../world-geometry.mjs';
 import {heightAt,waterHeightAt} from '../world-terrain.mjs';
-import {stageFitDistance} from '../camera-framing.mjs';
+import {stageFitDistance,STAGE_FRAME_POINTS,orbitZoomLimits,resizeOrbitDistance} from '../camera-framing.mjs';
 import {createCastawayRig} from '../castaway-rig.mjs';
 import {sampleFootContacts} from '../foot-contact.mjs';
 import {sampleOriginalPropStage} from '../original-prop-stage.mjs';
@@ -23,6 +24,13 @@ let reducedMotion=Boolean(initialReducedMotion);
 const lookAtShot=new T.Vector3();
 const pointers=new Map();
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+function orbitDirection(azimuth,polar){
+  return [Math.sin(polar)*Math.sin(azimuth),Math.cos(polar),Math.sin(polar)*Math.cos(azimuth)];
+}
+function setZoom(next){
+  const {min,max}=orbitZoomLimits(camera.aspect,camera.fov,orbitDirection(theta,phi),target.toArray());
+  radius=clamp(next,min,max);
+}
 function updateCamera(immediate=false){
   const factor=immediate?1:.18;
   displayedRadius+=(radius-displayedRadius)*factor;
@@ -31,6 +39,10 @@ function updateCamera(immediate=false){
   const sin=Math.sin(displayedPhi);
   camera.position.set(target.x+displayedRadius*sin*Math.sin(displayedTheta),target.y+displayedRadius*Math.cos(displayedPhi),target.z+displayedRadius*sin*Math.cos(displayedTheta));
   camera.lookAt(target);
+  // The farther portrait camera should reveal the same crisp miniature;
+  // retain atmospheric fog beyond the stage rather than fogging the subject.
+  scene.fog.near=Math.max(26,displayedRadius+4);
+  scene.fog.far=scene.fog.near+69;
 }
 function snapShot(shot){
  const eye=shot.position,focus=shot.focus;
@@ -46,10 +58,13 @@ function fittedWideShot(){
  const distance=stageFitDistance(camera.aspect,camera.fov,direction,{minDistance:nominalDistance});
  return {focus,position:direction.map((x,i)=>focus[i]+x*distance/nominalDistance)};
 }
+function activeCameraShot(){
+  return originalEvent?.id==='crab-handshake'?cameraShot(originalEvent.id,camera.aspect):fittedWideShot();
+}
 function animateShot(dt){
  // Keep the camera stable when the user requests reduced motion; acting continues.
  if(!shouldFollowStoryCamera({automaticFraming,reducedMotion}))return;
- const shot=originalEvent?.id==='crab-handshake'?cameraShot(originalEvent.id,width/height):fittedWideShot(),alpha=framingEase(dt);
+ const shot=activeCameraShot(),alpha=framingEase(dt);
  lookAtShot.set(...shot.focus);target.lerp(lookAtShot,alpha);
  const dx=shot.position[0]-shot.focus[0],dy=shot.position[1]-shot.focus[1],dz=shot.position[2]-shot.focus[2];
  const desiredRadius=Math.hypot(dx,dy,dz);
@@ -71,7 +86,7 @@ function handlePointer({action,id,x,y}){
     if(other){
       const before=Math.hypot(old.x-other.x,old.y-other.y);
       const after=Math.hypot(x-other.x,y-other.y);
-      if(before>0&&after>0)radius=clamp(radius*before/after,9,37);
+      if(before>0&&after>0)setZoom(radius*before/after);
     }
   }
   pointers.set(id,{x,y});updateCamera();
@@ -97,7 +112,7 @@ seaMat.onBeforeCompile=(shader)=>{
 };
 seaMat.customProgramCacheKey=()=> 'castaway-ocean-wave-v1';
 const {actor,torso,head,eyes,pupils,brows,arms,hands,legs,elbows,knees,ankles,applyHandIK,applyFootIK,secondaryRigMotion}=createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts,white});
-const footprints=Array.from({length:12},()=>{const o=obj(new T.CircleGeometry(.11,12),new T.MeshBasicMaterial({color:'#c39c68',transparent:true,opacity:0,depthWrite:false}),0,-.017,0);o.rotation.x=-Math.PI/2;return o});let footprintHead=0,lastFootfall=-1;const prop=new T.Group();scene.add(prop);const supplies=new T.Group();scene.add(supplies);const storedCoconuts=Array.from({length:8},(_,i)=>{const a=i*2.399,r=.23*Math.sqrt(i);return ball(.16,wood,-1.05+Math.cos(a)*r,.02+.16*(i%2),.55+Math.sin(a)*r,supplies)});const coconut=ball(.22,wood,.7,.23,.65,prop);const pole=rod([.9,.15,1.1],[1.4,2,1.1],.035,wood,prop);const float=ball(.08,white,1.7,-.45,1.1,prop);const splash=new T.Group();scene.add(splash);splash.visible=false;for(let i=0;i<7;i++){const drop=ball(.045,m('#b9ecf5'),0,0,0,splash);drop.userData.angle=i*Math.PI*2/7}
+const footprints=Array.from({length:12},()=>{const o=obj(new T.CircleGeometry(.11,12),new T.MeshBasicMaterial({color:'#c39c68',transparent:true,opacity:0,depthWrite:false}),0,-.017,0);o.rotation.x=-Math.PI/2;return o});let footprintHead=0,lastFootfall=-1;const prop=new T.Group();scene.add(prop);const supplies=new T.Group();scene.add(supplies);const storedCoconuts=Array.from({length:8},(_,i)=>{const a=i*2.399,r=.23*Math.sqrt(i);const x=-1.05+Math.cos(a)*r,z=.55+Math.sin(a)*r;return ball(.16,wood,x,heightAt(x,z)+.16+.1*(i%2),z,supplies)});const coconut=ball(.22,wood,.7,.23,.65,prop);const pole=rod([.9,.15,1.1],[1.4,2,1.1],.035,wood,prop);const float=ball(.08,white,1.7,-.45,1.1,prop);const splash=new T.Group();scene.add(splash);splash.visible=false;for(let i=0;i<7;i++){const drop=ball(.045,m('#b9ecf5'),0,0,0,splash);drop.userData.angle=i*Math.PI*2/7}
 const carriedLog=obj(new T.CylinderGeometry(.11,.11,.85,7),bark,0,0,0);carriedLog.rotation.z=Math.PI/2;carriedLog.visible=false;const raft=new T.Group();raft.position.set(1.6,.05,1.1);scene.add(raft);for(let i=0;i<4;i++){const log=obj(new T.CylinderGeometry(.16,.16,1.7,7),bark,i*.33-.5,0,0,raft);log.rotation.x=Math.PI/2}
 // The world snapshot owns both narrative families; meshes only project its state.
 let world=normalizeWorld(initialWorldState);
@@ -121,13 +136,20 @@ obj(new T.BoxGeometry(.12,.075,.15),leaf2,.15,0,.10,glove);
 const gloveHandSocket=new T.Vector3(),gloveCrabSocket=new T.Vector3();
 const bottle=obj(new T.CylinderGeometry(.085,.1,.37,7),new T.MeshStandardMaterial({color:'#8fc8b6',transparent:true,opacity:.8}),0,.2,0,comedyProps);
 const supplementalProps=createSupplementaryOriginalMeshes({T,obj,m,white,wood,bark,leaf,comedyProps});
+const originalMeshes={shade,stick,bottle,...supplementalProps};
+let fixtureWorld,fixtureEvent,fixtureStage,inventory;
 function paintOriginalEvent(time){
-  comedyProps.visible=Boolean(originalEvent);
-  if(!originalEvent)return;
+  // Active vignettes own their props; every other earned fixture remains in the world.
+  comedyProps.visible=true;
+  if(!originalEvent){
+    for(const mesh of Object.values(originalMeshes))mesh.visible=false;
+    pebbleMeshes.forEach(mesh=>mesh.visible=false);
+    crab.visible=glove.visible=false;
+    return;
+  }
   const id=originalEvent.id,beat=beatForTime(time),impact=smooth((time-19)/4);
   const staged=sampleOriginalPropStage(id,time,actor.position.toArray());
-  const meshes={shade,stick,bottle,...supplementalProps};
-  for(const [name,mesh] of Object.entries(meshes)){
+  for(const [name,mesh] of Object.entries(originalMeshes)){
     const state=staged[name];
     mesh.visible=state.visible;
     if(state.visible){mesh.position.set(...state.position);mesh.rotation.set(...state.rotation)}
@@ -135,7 +157,8 @@ function paintOriginalEvent(time){
   pebbleMeshes.forEach((item,i)=>{
     item.visible=staged.pebbles.visible;
     if(item.visible){const [x,y,z]=staged.pebbles.position;
-      item.position.set(x+Math.cos(i*Math.PI/4)*.55,y,z+Math.sin(i*Math.PI/4)*.55)}
+      const px=x+Math.cos(i*Math.PI/4)*.55,pz=z+Math.sin(i*Math.PI/4)*.55;
+      item.position.set(px,heightAt(px,pz)+.055,pz)}
   });
   crab.visible=id==='crab-handshake'||id==='return-to-sender';
   glove.visible=id==='crab-handshake';
@@ -150,7 +173,7 @@ function paintOriginalEvent(time){
   let crabPose=null;
   if(id==='crab-handshake'){
     const b=crabPose=crabBlocking(time);
-    crab.position.set(b.crabX,.12,b.crabZ);crab.scale.setScalar(b.crabScale);
+    crab.position.set(b.crabX,heightAt(b.crabX,b.crabZ)+.05,b.crabZ);crab.scale.setScalar(b.crabScale);
     crab.rotation.y=.5*b.contact;
     crabClaws[0].rotation.z=.12*Math.sin(time*7)*b.crabScale;
     crabClaws[1].rotation.z=-.18*b.contact+.10*Math.sin(time*7)*b.crabScale;
@@ -174,6 +197,30 @@ function paintOriginalEvent(time){
     applyHandIK('original',time,grip.position,grip.weight);
     hands[1].children.forEach(part=>{if(part.userData.finger)part.rotation.x=grip.weight*.9});
   }
+}
+function paintPersistentFixtures(){
+  const id=originalEvent?.id??null;
+  if(fixtureWorld!==world||fixtureEvent!==id){
+    fixtureWorld=world;fixtureEvent=id;fixtureStage=persistentOriginalStage(world,id);inventory=persistentProps(world);
+  }
+  const apply=(mesh,pose)=>{if(pose.visible){mesh.visible=true;mesh.position.set(...pose.position);mesh.rotation.set(...pose.rotation)}};
+  for(const name of ['stick','sign','bottle','cork'])apply(originalMeshes[name],fixtureStage[name]);
+  pebbleMeshes.forEach((mesh,i)=>apply(mesh,fixtureStage.pebbles[i]));
+  if(fixtureStage.crab.visible){
+    apply(crab,fixtureStage.crab);crab.scale.setScalar(1);crabClaws.forEach(claw=>claw.rotation.set(0,0,0));
+  }
+  if(fixtureStage.crabGlove||fixtureStage.activeCrabGlove){
+    crab.updateMatrixWorld(true);glove.visible=true;glove.rotation.set(0,0,0);glove.scale.setScalar(1);
+    glove.position.copy(crabClaws[1].localToWorld(gloveCrabSocket.set(.28,.13,.10)));
+  }
+  // Inventory is committed once, after episode completion, and remains across both scene families.
+  const kind=originalEvent?null:stories[index][2];
+  const count=inventory.coconuts+(kind==='coconut'&&seconds>=25?1:0);
+  storedCoconuts.forEach((mesh,i)=>mesh.visible=i<count);
+  const activeRaft=kind==='raft'||kind==='depart';
+  const logs=activeRaft?Math.max(1,inventory.raftLogs):inventory.raftLogs;
+  raft.visible=logs>0;raft.children.forEach((mesh,i)=>mesh.visible=i<logs);
+  if(!activeRaft){raft.position.set(1.6,heightAt(1.6,1.1)+.16,1.1);raft.scale.setScalar(1);raft.rotation.set(0,0,0)}
 }
 function startOriginalEvent(){
   const selected=chooseStoryEvent(storyState);
@@ -220,9 +267,6 @@ function playConsequences(k,t){
     const hold=handContact(k,t,actor.position.toArray());
     carriedLog.position.set(...hold.position);
   }
-  storedCoconuts.forEach((o,i)=>{
-    o.visible=i<Math.min(8,narrative.coconuts)+(k==='coconut'&&t>25?1:0);
-  });
   const payoff=smooth((t-19)/3),recover=smooth((t-25)/5);
   splash.visible=k==='depart'&&t>=19&&t<25;
   if(splash.visible){
@@ -242,9 +286,9 @@ function playConsequences(k,t){
     coconut.rotation.z=state.mode==='bounce'?(t-19)*5:0;
   }
   if(k==='raft'||k==='depart'){
-    raft.scale.setScalar(k==='depart'?1:.7+plankCount(narrative.raftProgress)*.075);
+    raft.scale.setScalar(1);
     raft.children.forEach((log,i)=>{
-      log.visible=i<Math.max(1,plankCount(narrative.raftProgress)+(k==='raft'?1:0));
+      log.visible=i<Math.max(1,plankCount(narrative.raftProgress));
     });
     raft.rotation.z=k==='depart'&&t>19?Math.sin((t-19)*3)*.25*(1-recover):0;
   }
@@ -257,7 +301,7 @@ function playConsequences(k,t){
     raft.position.y=.05+.04*Math.sin(total*2);
   }else{
     raft.position.x=1.6;
-    raft.position.y=.05;
+    raft.position.y=heightAt(1.6,1.1)+.16;
   }
 }
 function chooseNext(){return chooseNextScene(stories,narrative,index)}
@@ -310,14 +354,27 @@ function next(){
   if(originalEvent){originalEvent=null;previewOnly=false;comedyProps.visible=false;updateShorelineFoam(foam,waterHeightAt(null,0),total);event(index+1)}
   else if(!startOriginalEvent())event(index+1);
 }
+const pendingInspections=[];
 function handle(message){
  switch(message.type){
+  case 'inspect':pendingInspections.push(message.id);break;
   case 'pointer':handlePointer(message);break;
-  case 'wheel':automaticFraming=false;radius=clamp(radius*Math.exp(message.delta*.001),6,37);updateCamera();break;
-  case 'resize':
+  case 'wheel':automaticFraming=false;setZoom(radius*Math.exp(message.delta*.001));updateCamera();break;
+  case 'resize':{
+   const oldAspect=camera.aspect;
    width=Math.max(1,message.width);height=Math.max(1,message.height);
    camera.aspect=width/height;camera.updateProjectionMatrix();
+   if(camera.aspect!==oldAspect){
+     if(shouldFollowStoryCamera({automaticFraming,reducedMotion}))snapShot(activeCameraShot());
+     else{
+       const focus=target.toArray();
+       radius=resizeOrbitDistance(radius,oldAspect,camera.aspect,camera.fov,orbitDirection(theta,phi),focus);
+       displayedRadius=resizeOrbitDistance(displayedRadius,oldAspect,camera.aspect,camera.fov,orbitDirection(displayedTheta,displayedPhi),focus);
+       updateCamera();
+     }
+   }
    renderer.setPixelRatio(Math.min(message.pixelRatio||1,2));renderer.setSize(width,height,false);break;
+  }
   case 'next':next();break;
   case 'pause':paused=!paused;ui('pause',paused?'Resume':'Pause');checkpoint();break;
   case 'checkpoint':checkpoint();break;
@@ -326,7 +383,7 @@ function handle(message){
    if(!previewOnly||!originalEvent)break;
    {const time=Number(message.time);
     seconds=Number.isFinite(time)?clamp(time,0,duration-.001):0;
-    paused=true;ui('pause','Resume');previousOriginalBeat=-1;}
+    paused=true;ui('pause','Resume');previousOriginalBeat=-1;lastProgressSent=-1;}
    break;
   case 'night':
    dark=!dark;scene.background.set(dark?'#0d2244':'#94cfdf');scene.fog.color.copy(scene.background);
@@ -334,7 +391,12 @@ function handle(message){
    seaMat.color.set(dark?'#153f67':'#207fa7');ui('night',dark?'Day':'Night');
    emit({type:'ambience',time:total,dark});break;
   case 'visibility':visible=Boolean(message.visible);if(!visible)checkpoint();scheduler.setVisible(visible);break;
-  case 'motion-preference':reducedMotion=Boolean(message.reducedMotion);break;
+  case 'motion-preference':
+   if(!reducedMotion&&message.reducedMotion&&automaticFraming){
+     // Freeze an in-progress automated transition at its rendered position.
+     radius=displayedRadius;theta=displayedTheta;phi=displayedPhi;
+   }
+   reducedMotion=Boolean(message.reducedMotion);break;
  }
 }
 let lastProgressSent=-1,lastAmbienceSent=-1,firstFrameSent=false;
@@ -416,41 +478,59 @@ function frame(timestamp=performance.now()){
   applyFootIK(sampleFootContacts(originalEvent?.id??k,seconds));
 
   if(beat!==previousBeat){
-    if(!paused)foley(k,beat);
+    if(!paused&&!originalEvent)foley(k,beat);
     previousBeat=beat;
   }
-  if(originalEvent&&beat!==previousOriginalBeat){
-    const pitch=comedySound(originalEvent.id,beat);
-    if(pitch&&!paused)cue(pitch);
-    previousOriginalBeat=beat;
+  if(originalEvent){
+    const originalBeat=beatForTime(seconds);
+    if(originalBeat!==previousOriginalBeat){
+      const pitch=comedySound(originalEvent.id,originalBeat);
+      if(pitch&&!paused)cue(pitch);
+      previousOriginalBeat=originalBeat;
+    }
   }
   if(originalEvent){
     carriedLog.visible=false;
     pole.visible=false;
     float.visible=false;
     coconut.visible=false;
-    raft.visible=false;
     paintOriginalEvent(seconds);
     ui('desc',originalEvent.phases[beatForTime(seconds)]);
   }else{
+    paintOriginalEvent(seconds);
     playConsequences(k,seconds);
     if(pose.grip.closure>0){
       const hold=handContact(k,seconds,actor.position.toArray());
       applyHandIK(k,seconds,hold.position);
     }
   }
+  paintPersistentFixtures();
   if(!paused&&t-lastAmbienceSent>=.1){
     lastAmbienceSent=t;
     emit({type:'ambience',time:t,dark});
     if(!dark&&t-bird>9){bird=t;cue(1200);}
   }
-  if(t-lastProgressSent>=.1){
-    lastProgressSent=t;
-    emit({type:'progress',ratio:seconds/duration});
+  const progress=seconds/duration;
+  // Progress follows episode time, including paused storyboard seeks and transitions.
+  if(Math.abs(progress-lastProgressSent)>=1/300||Math.floor(progress*6)!==Math.floor(lastProgressSent*6)){
+    lastProgressSent=progress;
+    emit({type:'progress',ratio:progress});
   }
   animateShot(dt);
   updateCamera();
   renderer.render(scene,camera);
+  if(pendingInspections.length){
+    const projected=STAGE_FRAME_POINTS.map(point=>new T.Vector3(...point).project(camera));
+    const state={
+      camera:{aspect:camera.aspect,position:camera.position.toArray(),target:target.toArray(),radius,displayedRadius,automaticFraming,reducedMotion,
+        maxX:Math.max(...projected.map(point=>Math.abs(point.x))),maxY:Math.max(...projected.map(point=>Math.abs(point.y)))},
+      originalId:originalEvent?.id??null,seconds,progress,
+      fixtures:{stick:stick.visible,pebbles:pebbleMeshes.filter(mesh=>mesh.visible).length,sign:supplementalProps.sign.visible,
+        bottle:bottle.visible,cork:supplementalProps.cork.visible,crab:crab.visible,glove:glove.visible,
+        raftLogs:raft.visible?raft.children.filter(mesh=>mesh.visible).length:0,coconuts:storedCoconuts.filter(mesh=>mesh.visible).length},
+    };
+    for(const id of pendingInspections.splice(0))emit({type:'inspection',id,state});
+  }
   if(!firstFrameSent){firstFrameSent=true;emit({type:'frame-ready'});}
 }
 const scheduler=createFrameScheduler({request:raf,cancel,render:frame,onResume:()=>{clock.getDelta();lastRenderTime=0}});

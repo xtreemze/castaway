@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EVENTS} from './story-catalog.mjs';
+import {heightAt} from './world-terrain.mjs';
 import {validateStoryPropCoverage,sampleOriginalPropStage,PROP_RESOURCES} from './original-prop-stage.mjs';
 
 test('every catalog actor and prop resolves to geometry or a world fixture',()=>{
@@ -51,4 +52,25 @@ test('sundial and pier sign are staged only during their own episodes',()=>{
   assert.equal(sampleOriginalPropStage('pier-to-nowhere',26.1).sign.visible,true);
   assert.equal(sampleOriginalPropStage('pier-to-nowhere',28).sign.owner,'quay');
   assert.equal(sampleOriginalPropStage('crab-handshake',28).sign.visible,false);
+});
+
+test('ground props rest above terrain and the completed sign is on the quay deck',()=>{
+  const stage=sampleOriginalPropStage('sundial',30);
+  for(const [prop,offset] of [[stage.stick,.4],[stage.pebbles,.055]]){
+    const [x,y,z]=prop.position;
+    assert.ok(Math.abs(y-heightAt(x,z)-offset)<1e-10);
+  }
+  const early=sampleOriginalPropStage('pier-to-nowhere',24).sign;
+  const placed=sampleOriginalPropStage('pier-to-nowhere',26).sign;
+  assert.ok(early.position[1]>placed.position[1]);
+  assert.ok(Math.abs(placed.position[1]-.255)<1e-10);
+});
+test('returned bottle is upright, terrain-grounded, independent of actor position and clear of the sundial',()=>{
+  const stage=sampleOriginalPropStage('return-to-sender',30);
+  assert.deepEqual(sampleOriginalPropStage('return-to-sender',28,[.9,.2,-.4]).bottle,stage.bottle);
+  const [x,y,z]=stage.bottle.position;
+  const [sx,,sz]=sampleOriginalPropStage('sundial',30).stick.position;
+  assert.ok(Math.hypot(x-sx,z-sz)>.55+.10+.065);
+  assert.ok(Math.abs(y-heightAt(x,z)-.185)<1e-10);
+  assert.ok(Math.abs(stage.cork.position[1]-y-.215)<1e-10);
 });

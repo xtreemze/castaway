@@ -56,6 +56,23 @@ export function createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts
   }
   const socket=(name)=>actor.getObjectByName(name);
   const up=new T.Vector3(0,-1,0);
+  // Solve in the coordinate system of the upper limb's parent. Bone lengths
+  // are defined in this space, not in world metres: the actor's squash/stretch
+  // otherwise makes a nominally reachable target miss during comic impacts.
+  function solveLimb(joint,goal,poleOffset,upperLength,lowerLength) {
+    const parent=joint.parent,root=joint.position;
+    const localGoal=parent.worldToLocal(new T.Vector3(...goal));
+    const pole=root.clone().add(new T.Vector3(...poleOffset));
+    const solution=solveTwoBone(root.toArray(),localGoal.toArray(),pole.toArray(),upperLength,lowerLength);
+    return {
+      localElbow:new T.Vector3(...solution.elbow),
+      world:{
+        ...solution,
+        elbow:parent.localToWorld(new T.Vector3(...solution.elbow)).toArray(),
+        wrist:parent.localToWorld(new T.Vector3(...solution.wrist)).toArray(),
+      },
+    };
+  }
   function applyHandIK(kind,time,goal,overrideWeight=null) {
     const explicit=overrideWeight!==null;
     if(!explicit&&(!['coconut','build','raft'].includes(kind)||time<12||time>=20))return null;
@@ -64,22 +81,16 @@ export function createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts
     if(amount<=0)return null;
     const arm=arms[1],elbow=elbows[1];
     actor.updateWorldMatrix(true,true);
-    const root=arm.getWorldPosition(new T.Vector3());
-    const target=new T.Vector3(...goal);
-    const pole=root.clone().add(new T.Vector3(.65,-.15,.35));
-    const solution=solveTwoBone(root.toArray(),target.toArray(),pole.toArray(),ARM_UPPER,ARM_LOWER);
-    const rootSpace=arm.parent;
-    const elbowLocal=rootSpace.worldToLocal(new T.Vector3(...solution.elbow));
-    const shoulderLocal=rootSpace.worldToLocal(root.clone());
-    const aim=elbowLocal.sub(shoulderLocal).normalize();
+    const solution=solveLimb(arm,goal,[.65,-.15,.35],ARM_UPPER,ARM_LOWER);
+    const aim=solution.localElbow.sub(arm.position).normalize();
     const shoulderGoal=new T.Quaternion().setFromUnitVectors(up,aim);
     arm.quaternion.slerp(shoulderGoal,amount);
     arm.updateWorldMatrix(true,true);
-    const wristLocal=arm.worldToLocal(new T.Vector3(...solution.wrist));
+    const wristLocal=arm.worldToLocal(new T.Vector3(...solution.world.wrist));
     const forearmAim=wristLocal.sub(elbow.position).normalize();
     const elbowGoal=new T.Quaternion().setFromUnitVectors(up,forearmAim);
     elbow.quaternion.slerp(elbowGoal,amount);
-    return solution;
+    return solution.world;
   }
   function applyFootIK(contacts) {
     const weight=Number.isFinite(contacts?.weight)?Math.max(0,Math.min(1,contacts.weight)):0;
@@ -91,18 +102,12 @@ export function createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts
     for(const [i,foot] of [contacts.left,contacts.right].entries()){
       if(!foot||!foot.position?.every(Number.isFinite)){out.push(null);continue;}
       const leg=legs[i],knee=knees[i],ankle=ankles[i];
-      const hip=leg.getWorldPosition(new T.Vector3());
-      // The bend plane turns with the character, keeping knees facing travel.
-      const forward=new T.Vector3(0,-.12,.65).applyQuaternion(actor.getWorldQuaternion(new T.Quaternion()));
-      const pole=hip.clone().add(forward);
-      const solution=solveTwoBone(hip.toArray(),foot.position,pole.toArray(),LEG_UPPER,LEG_LOWER);
-      const parent=leg.parent;
-      const desiredKnee=parent.worldToLocal(new T.Vector3(...solution.elbow));
-      const localHip=parent.worldToLocal(hip.clone());
-      const thigh=desiredKnee.sub(localHip).normalize();
+      // The parent-space bend plane turns with the character.
+      const solution=solveLimb(leg,foot.position,[0,-.12,.65],LEG_UPPER,LEG_LOWER);
+      const thigh=solution.localElbow.sub(leg.position).normalize();
       leg.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,thigh),weight);
       leg.updateWorldMatrix(true,true);
-      const ankleInLeg=leg.worldToLocal(new T.Vector3(...solution.wrist));
+      const ankleInLeg=leg.worldToLocal(new T.Vector3(...solution.world.wrist));
       const shin=ankleInLeg.sub(knee.position).normalize();
       knee.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,shin),weight);
       knee.updateWorldMatrix(true,true);
@@ -112,7 +117,7 @@ export function createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts
           .multiply(actor.getWorldQuaternion(new T.Quaternion()));
         ankle.quaternion.slerp(counter,weight);
       }
-      out.push(solution);
+      out.push(solution.world);
     }
     return out;
   }

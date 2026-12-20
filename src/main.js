@@ -68,6 +68,7 @@ const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');
 
 let surface,worker,runtime,recovering=false;
 let queue=[],dispatch=message=>queue.push(message);
+const inspections=new Map();let inspectionId=0;
 const send=message=>dispatch(message);
 function flush(next){
   const queued=queue;queue=[];dispatch=next;
@@ -90,6 +91,7 @@ function fromScene(message){
     case 'ambience':ambience(message);break;
     case 'frame-ready':document.documentElement.dataset.castawayFrame='ready';break;
     case 'ready':document.documentElement.dataset.castawayRenderer='worker';break;
+    case 'inspection':{const complete=inspections.get(message.id);if(complete){inspections.delete(message.id);complete(message.state)}break;}
     case 'fatal':recover(message.message);break;
   }
 }
@@ -186,3 +188,8 @@ motionQuery.addEventListener('change',()=>send({type:'motion-preference',reduced
 start();
 // Restricted to storyboard URLs: QA controls the worker clock without changing story state.
 if(preview.id)window.__castawayPreviewSeek=time=>send({type:'preview-seek',time});
+
+// An opt-in, read-only snapshot of the next painted frame for browser regression tests.
+if(storyPreview.get('inspectScene')==='1')window.__castawayInspectScene=()=>new Promise(resolve=>{
+  const id=++inspectionId;inspections.set(id,resolve);send({type:'inspect',id});
+});
