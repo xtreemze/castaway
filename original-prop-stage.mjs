@@ -1,3 +1,4 @@
+import {bottleRoute} from './surface-contact.mjs';
 import {EVENTS} from './story-catalog.mjs';
 import {heightAt} from './world-terrain.mjs';
 
@@ -34,7 +35,7 @@ export function validateStoryPropCoverage(events=EVENTS) {
 
 // Absolute-time sampling is independent of frame order and can be used for
 // scrubbing, replay and stable screenshots at specific comic beats.
-export function sampleOriginalPropStage(eventId,seconds,root=[0,0,.2]) {
+export function sampleOriginalPropStage(eventId,seconds,root=[0,0,.2],clock=seconds) {
   const t=Math.max(0,Math.min(30,Number.isFinite(seconds)?seconds:0));
   const [x,y,z]=root;
   const result={
@@ -61,30 +62,22 @@ export function sampleOriginalPropStage(eventId,seconds,root=[0,0,.2]) {
   }
   if(eventId==='return-to-sender') {
     const held=[x+.55,y+1.04,z+.35];
-    const edge=[1.42,-.26,1.23];
-    const afloat=[2.06,-.44,1.38];
     // Stable rest point beyond the sundial ring. The final pose is independent
     // of actor movement and matches the committed fixture after completion.
     const [hx,hz]=BOTTLE_REST;
     const home=[hx,heightAt(hx,hz)+.185,hz];
-    let bottlePosition;
-    if(t<15)bottlePosition=held;
-    else if(t<19)bottlePosition=blend(held,edge,ease((t-15)/4));
-    else if(t<23)bottlePosition=blend(edge,afloat,ease((t-19)/4));
-    else if(t<28)bottlePosition=blend(afloat,home,ease((t-23)/5));
-    else bottlePosition=home;
-    const bottleOwner=t<15?'wrist-right':t<23?'water':t<28?'crab':'ground';
-    const bob=t>=15&&t<23?ease((t-15)/.7)*(1-ease((t-22)/.8))*.035*Math.sin(t*4):0;
-    bottlePosition=[bottlePosition[0],bottlePosition[1]+bob,bottlePosition[2]];
-    result.bottle=pose(true,bottlePosition,[0,0,t>=19&&t<28?.12*Math.sin(t*2)*(1-ease((t-26)/2)):0],bottleOwner);
+    const bottlePosition=t<15?held:t>=28?home:bottleRoute(t,held,home,clock);
+    const bottleOwner=t<15?'wrist-right':t<19?'air':t<23?'water':t<28?'crab':'ground';
+    const tilt=.12*Math.sin(t*2)*ease((t-19)/.5)*(1-ease((t-26)/2));
+    result.bottle=pose(true,bottlePosition,[0,0,tilt],bottleOwner);
     result.paper=pose(t>=6&&t<14,
       blend([x+.33,y+1.14,z+.34],[held[0],held[1]-.03,held[2]],ease((t-10)/4)),
       [0,0,-.13],'wrist-right');
     // Once sealed, both items occupy the bottle and move with it.
     if(t>=14)result.paper=pose(false,bottlePosition,[0,0,0],'bottle');
     result.cork=pose(t>=12,[
-      bottlePosition[0],bottlePosition[1]+.215,bottlePosition[2]
-    ],[0,0,0],t<15?'wrist-right':'bottle');
+      bottlePosition[0]-.215*Math.sin(tilt),bottlePosition[1]+.215*Math.cos(tilt),bottlePosition[2]
+    ],[0,0,tilt],t<15?'wrist-right':'bottle');
   }
   if(eventId==='pier-to-nowhere') {
     const rise=ease((t-24)/2);

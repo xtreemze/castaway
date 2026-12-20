@@ -1,3 +1,4 @@
+import {fishingFloat,launch,newFootfalls,seaSurface} from '../surface-contact.mjs';
 
 import * as T from 'three';import{createCrab}from'./crab-geometry.js';import{cameraShot,framingEase,WIDE_SHOT}from'./camera-framing.js';import{EVENTS}from'../story-catalog.mjs';import{crabBlocking,crabReachGoal}from'../crab-choreography.mjs';import{comedySound}from'../comedy-acting.mjs';import{chooseStoryEvent,beatForTime}from'../story-director.mjs';import{sampleActorPerformance}from'../actor-performance.mjs';import{positionAt,raftVisibility,plankCount}from'../scene-choreography.mjs';import{propPose}from'../prop-choreography.mjs';import{handContact}from'../hand-rig.mjs';import{groundContact}from'../ground-contact.mjs';
 import { chooseNextScene } from './narrative.js';
@@ -112,7 +113,7 @@ seaMat.onBeforeCompile=(shader)=>{
 };
 seaMat.customProgramCacheKey=()=> 'castaway-ocean-wave-v1';
 const {actor,torso,head,eyes,pupils,brows,arms,hands,legs,elbows,knees,ankles,applyHandIK,applyFootIK,secondaryRigMotion}=createCastawayRig({T,scene,obj,ball,rod,m,skin,hair,shirt,shorts,white});
-const footprints=Array.from({length:12},()=>{const o=obj(new T.CircleGeometry(.11,12),new T.MeshBasicMaterial({color:'#c39c68',transparent:true,opacity:0,depthWrite:false}),0,-.017,0);o.rotation.x=-Math.PI/2;return o});let footprintHead=0,lastFootfall=-1;const prop=new T.Group();scene.add(prop);const supplies=new T.Group();scene.add(supplies);const storedCoconuts=Array.from({length:8},(_,i)=>{const a=i*2.399,r=.23*Math.sqrt(i);const x=-1.05+Math.cos(a)*r,z=.55+Math.sin(a)*r;return ball(.16,wood,x,heightAt(x,z)+.16+.1*(i%2),z,supplies)});const coconut=ball(.22,wood,.7,.23,.65,prop);const pole=rod([.9,.15,1.1],[1.4,2,1.1],.035,wood,prop);const float=ball(.08,white,1.7,-.45,1.1,prop);const splash=new T.Group();scene.add(splash);splash.visible=false;for(let i=0;i<7;i++){const drop=ball(.045,m('#b9ecf5'),0,0,0,splash);drop.userData.angle=i*Math.PI*2/7}
+const footprints=Array.from({length:12},()=>{const o=obj(new T.CircleGeometry(.11,12),new T.MeshBasicMaterial({color:'#c39c68',transparent:true,opacity:0,depthWrite:false}),0,-.017,0);o.rotation.x=-Math.PI/2;return o});let footprintHead=0,footSupport=[false,false];const prop=new T.Group();scene.add(prop);const supplies=new T.Group();scene.add(supplies);const storedCoconuts=Array.from({length:8},(_,i)=>{const a=i*2.399,r=.23*Math.sqrt(i);const x=-1.05+Math.cos(a)*r,z=.55+Math.sin(a)*r;return ball(.16,wood,x,heightAt(x,z)+.16+.1*(i%2),z,supplies)});const coconut=ball(.22,wood,.7,.23,.65,prop);const pole=rod([.9,.15,1.1],[1.4,2,1.1],.035,wood,prop);const float=ball(.08,white,1.7,-.45,1.1,prop);const splash=new T.Group();scene.add(splash);splash.visible=false;for(let i=0;i<7;i++){const drop=ball(.045,m('#b9ecf5'),0,0,0,splash);drop.userData.angle=i*Math.PI*2/7}
 const carriedLog=obj(new T.CylinderGeometry(.11,.11,.85,7),bark,0,0,0);carriedLog.rotation.z=Math.PI/2;carriedLog.visible=false;const raft=new T.Group();raft.position.set(1.6,.05,1.1);scene.add(raft);for(let i=0;i<4;i++){const log=obj(new T.CylinderGeometry(.16,.16,1.7,7),bark,i*.33-.5,0,0,raft);log.rotation.x=Math.PI/2}
 // The world snapshot owns both narrative families; meshes only project its state.
 let world=normalizeWorld(initialWorldState);
@@ -148,7 +149,7 @@ function paintOriginalEvent(time){
     return;
   }
   const id=originalEvent.id,beat=beatForTime(time),impact=smooth((time-19)/4);
-  const staged=sampleOriginalPropStage(id,time,actor.position.toArray());
+  const staged=sampleOriginalPropStage(id,time,actor.position.toArray(),total);
   for(const [name,mesh] of Object.entries(originalMeshes)){
     const state=staged[name];
     mesh.visible=state.visible;
@@ -165,9 +166,11 @@ function paintOriginalEvent(time){
   if(id!=='crab-handshake'){
     glove.position.set(0,.2,0);glove.scale.setScalar(1);
     crab.position.set(.8,heightAt(.8,.7)+.07,.7);
-    if(id==='return-to-sender'&&time>=23&&time<28){
+    if(id==='return-to-sender'&&time>=19){
       const [x,,z]=staged.bottle.position;
-      crab.position.set(x,heightAt(x,z)+.07,z-.18);
+      const travel=smooth((time-19)/4)*(1-smooth((time-28)/2));
+      const cx=.8+(x-.8)*travel,cz=.7+(z-.18-.7)*travel;
+      crab.position.set(cx,Math.max(heightAt(cx,cz)+.07,seaSurface(cx,cz,total)-.08),cz);
     }
   }
   let crabPose=null;
@@ -270,7 +273,8 @@ function playConsequences(k,t){
   const payoff=smooth((t-19)/3),recover=smooth((t-25)/5);
   splash.visible=k==='depart'&&t>=19&&t<25;
   if(splash.visible){
-    splash.position.set(2.3,-.36,1.1);
+    const [x,,z]=launch(t,total);
+    splash.position.set(x,seaSurface(x,z,total),z);
     for(const drop of splash.children){
       const angle=drop.userData.angle,r=.1+payoff*.8;
       drop.position.set(Math.cos(angle)*r,.15+Math.sin(payoff*Math.PI)*.32,Math.sin(angle)*r);
@@ -292,17 +296,9 @@ function playConsequences(k,t){
     });
     raft.rotation.z=k==='depart'&&t>19?Math.sin((t-19)*3)*.25*(1-recover):0;
   }
-  if(k==='fish'){
-    float.position.y=-.43+.05*Math.sin(total*2);
-    float.position.x=t>20&&t<25?1.7+.6*Math.sin((t-20)*2):1.7;
-  }
-  if(k==='depart'){
-    raft.position.x=1.6+.5*Math.sin(t/duration*Math.PI);
-    raft.position.y=.05+.04*Math.sin(total*2);
-  }else{
-    raft.position.x=1.6;
-    raft.position.y=heightAt(1.6,1.1)+.16;
-  }
+  if(k==='fish')float.position.set(...fishingFloat(t,total));
+  if(k==='depart')raft.position.set(...launch(t,total));
+  else raft.position.set(1.6,heightAt(1.6,1.1)+.16,1.1);
 }
 function chooseNext(){return chooseNextScene(stories,narrative,index)}
 function resolveEvent(){
@@ -313,7 +309,7 @@ function resolveEvent(){
 }
 function event(n,resuming=false){
   if(originalEvent){originalEvent=null;comedyProps.visible=false;updateShorelineFoam(foam,waterHeightAt(null,0),total)}
-  lastFootfall=-1;previousBeat=-1;
+  footSupport.fill(false);previousBeat=-1;
   index=(n+stories.length)%stories.length;
   if(!resuming){
     seconds=0;
@@ -433,14 +429,6 @@ function frame(timestamp=performance.now()){
   updateShorelineFoam(foam,tideY,t);
   crown.rotation.z=.05*Math.sin(t);
 
-  if(!originalEvent&&contactGround.footprint>.45&&seconds-lastFootfall>.37){
-    lastFootfall=seconds;
-    const footprint=footprints[footprintHead++%footprints.length];
-    const x=stage[0]+(contactGround.foot?-.15:.15),z=stage[1];
-    footprint.position.set(x,heightAt(x,z)+.011,z);
-    footprint.material.opacity=.4;
-    footprint.userData.born=total;
-  }
   footprints.forEach(mark=>{
     mark.material.opacity=Math.max(0,.4-(total-(mark.userData.born??-100))*.014);
   });
@@ -475,7 +463,23 @@ function frame(timestamp=performance.now()){
   });
   secondaryRigMotion(seconds,reducedMotion?expression.shock*.38:expression.shock);
   // Foot planting changes the pelvis; apply it before computing wrist targets.
-  applyFootIK(sampleFootContacts(originalEvent?.id??k,seconds));
+  const contacts=sampleFootContacts(originalEvent?.id??k,seconds);
+  applyFootIK(contacts);
+  if(!readOnly&&!paused){
+    for(const i of newFootfalls(contacts,footSupport)){
+      const ankle=ankles[i];
+      const sole=ankle.localToWorld(new T.Vector3(0,-.09,.13));
+      const ground=heightAt(sole.x,sole.z);
+      if(ground<=tideY||Math.abs(sole.y-ground)>.09)continue;
+      const mark=footprints[footprintHead++%footprints.length];
+      mark.position.set(sole.x,ground+.011,sole.z);
+      const forward=ankle.getWorldDirection(new T.Vector3());
+      mark.rotation.set(-Math.PI/2,0,Math.atan2(forward.x,forward.z),'YXZ');
+      mark.scale.set(.78,1.38,1);
+      mark.material.opacity=.4;mark.userData.born=total;
+      mark.castShadow=false;
+    }
+  }
 
   if(beat!==previousBeat){
     if(!paused&&!originalEvent)foley(k,beat);
@@ -526,6 +530,8 @@ function frame(timestamp=performance.now()){
       camera:{aspect:camera.aspect,position:camera.position.toArray(),target:target.toArray(),radius,displayedRadius,automaticFraming,reducedMotion,
         maxX:Math.max(...projected.map(point=>Math.abs(point.x))),maxY:Math.max(...projected.map(point=>Math.abs(point.y)))},
       originalId:originalEvent?.id??null,seconds,progress,
+      bottlePosition:bottle.position.toArray(),waterAtBottle:seaSurface(bottle.position.x,bottle.position.z,total),
+      footprintCount:footprintHead,
       fixtures:{stick:stick.visible,pebbles:pebbleMeshes.filter(mesh=>mesh.visible).length,sign:supplementalProps.sign.visible,
         bottle:bottle.visible,cork:supplementalProps.cork.visible,crab:crab.visible,glove:glove.visible,
         raftLogs:raft.visible?raft.children.filter(mesh=>mesh.visible).length:0,coconuts:storedCoconuts.filter(mesh=>mesh.visible).length},

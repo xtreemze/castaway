@@ -1,3 +1,4 @@
+import {SEA_SIZE,SEA_CELLS} from './surface-contact.mjs';
 import { ISLAND, heightAt, heightForRadius, shoreRadiusAt } from './world-terrain.mjs';
 import {palmFrondGeometry} from './palm-frond.mjs';
 
@@ -53,7 +54,7 @@ export function createWorld({ T, scene, obj, ball, rod, m, sand, wood, bark, lea
   const seaMat = new T.MeshStandardMaterial({
     color: '#207fa7', roughness: .48, metalness: .08, flatShading: true,
   });
-  const seaGeo = new T.PlaneGeometry(180, 180, 40, 40);
+  const seaGeo = new T.PlaneGeometry(SEA_SIZE, SEA_SIZE, SEA_CELLS, SEA_CELLS);
   seaGeo.rotateX(-Math.PI / 2);
   const sea = obj(seaGeo, seaMat, 0, ISLAND.baseWaterY, 0);
   sea.castShadow = false;
