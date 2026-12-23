@@ -154,7 +154,7 @@ The [field-guide booklet](https://xtreemze.github.io/castaway/manual.html) is al
 
 ### Technology and prerequisites
 
-The project is a browser-based Three.js diorama developed with **Vite+**. The repository currently declares **Three.js 0.186.1** and **vite-plus 1.3.0**. Install the project dependencies using the package manager appropriate to your environment and lockfile before running commands.
+The project is a browser-based Three.js diorama developed with **Vite+**. The repository currently declares **Three.js 0.186.1** and **vite-plus 1.11.1**. Install the project dependencies using the package manager appropriate to your environment and lockfile before running commands.
 
 | Command | Purpose |
 | --- | --- |
