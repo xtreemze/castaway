@@ -48,9 +48,12 @@ export function setupControls(preview,onVisibility){
  }
  document.addEventListener('pointerdown',reveal);
  document.addEventListener('keydown',event=>{
-   if(!ui.classList.contains('watching'))return;
+   if(!ui.classList.contains('watching')||event.defaultPrevented||event.isComposing)return;
    reveal();
-   if(event.key==='Escape')$('browse').focus();
+   if(event.key==='Escape'){
+     event.preventDefault();
+     $('browse').focus();
+   }
  });
  $('browse').addEventListener('click',()=>{dialog.showModal();onVisibility()});
  dialog.addEventListener('close',onVisibility);
