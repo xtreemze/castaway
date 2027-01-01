@@ -192,7 +192,14 @@ addEventListener('keydown',event=>{
   if(event.code==='Space'&&!event.repeat){event.preventDefault();send({type:'pause'})}
   else if(event.code==='ArrowRight'&&!event.repeat)send({type:'next'});
 });
-addEventListener('resize',()=>send({type:'resize',...size()}));
+let resizeFrame;
+addEventListener('resize',()=>{
+  if(resizeFrame!==undefined)return;
+  resizeFrame=requestAnimationFrame(()=>{
+    resizeFrame=undefined;
+    send({type:'resize',...size()});
+  });
+});
 document.addEventListener('visibilitychange',syncVisibility);
 motionQuery.addEventListener('change',()=>send({type:'motion-preference',reducedMotion:motionQuery.matches}));
 start();
